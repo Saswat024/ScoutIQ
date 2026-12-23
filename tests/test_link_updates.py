@@ -65,11 +65,16 @@ class UpdateTests(unittest.TestCase):
                     return b"<rss><channel><item><title>Match result</title></item></channel></rss>"
                 live.refresh(root,fetch=fetch,now=NOW)
                 self.assertEqual(live.read(path,{})["news_success"],STAMP)
+                self.assertIsNone(live.refresh(root,fetch=fetch,now=NOW+timedelta(minutes=10)))
+                with patch.dict(live.FEEDS,{"Second feed":"https://example.org/rss"}):
+                    live.refresh(root,fetch=fetch,now=NOW+timedelta(minutes=12))
+                    self.assertIn("Second feed",live.read(path,{})["news_feeds"])
+                live.refresh(root,fetch=fetch,now=NOW+timedelta(minutes=14))
                 def unavailable(*args):
                     raise OSError()
                 live.refresh(root,fetch=unavailable,now=NOW+timedelta(hours=2))
                 state = live.read(path,{})
-                self.assertEqual(state["news_success"],STAMP)
+                self.assertEqual(state["news_success"],(NOW+timedelta(minutes=14)).isoformat())
                 self.assertEqual(set(state["failed"]),set(nt.RSS))
 
 

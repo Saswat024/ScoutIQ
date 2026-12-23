@@ -27,7 +27,7 @@ RSS = {
     "The Guardian": ("https://www.theguardian.com/football/series/rumourmill/rss", ("theguardian.com",)),
     "Football Italia": ("https://football-italia.net/feed/", ("football-italia.net",)),
     "Football España": ("https://www.football-espana.net/feed", ("football-espana.net",)),
-    "Get French Football News": ("https://www.getfootballnewsfrance.com/feed/", ("getfootballnewsfrance.com",)),
+    "Sky Sports": ("https://www.skysports.com/rss/11095", ("skysports.com",)),
 }
 MAX_BATCHES = 4
 QUEUE_LIMIT = 300

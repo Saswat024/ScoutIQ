@@ -539,7 +539,7 @@ export function AllSeasons({ section }: { section?: string }) {
             ? 'The Guardian lists completed moves and reported fees in pounds. Official links come from clubs or leagues. A future window indicates an announcement, not a completed registration. Coverage varies by league and window.'
             : tab === 'links'
               ? 'Press reports from the last 30 days of the saved snapshot. Interest, denials and bids are unconfirmed. Always check the source before drawing conclusions.'
-              : 'Transfer headlines from BBC Sport, ESPN, The Guardian, Football Italia, Football España and Get French Football News. Only reports with an identifiable player and destination appear in Linked clubs.'}
+              : 'Transfer headlines from BBC Sport, ESPN, The Guardian, Football Italia, Football España and Sky Sports. Only reports with an identifiable player and destination appear in Linked clubs.'}
         </p>
       )}
     </div>

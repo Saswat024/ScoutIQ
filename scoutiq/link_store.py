@@ -35,6 +35,7 @@ def rpc(action, payload):
 
 def export_state(state):
     return {"news_check":state.get("news_check"),"news_success":state.get("news_success"),
+            "news_feeds":state.get("news_feeds",[]),
             "news":state.get("news",[]),"failed":[k for k in state.get("failed",[]) if k in RSS],
             "ai":{k:v for k,v in state.get("ai",{}).items() if k in FIELDS}}
 

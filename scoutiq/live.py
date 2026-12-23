@@ -153,7 +153,7 @@ def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
             state["storage"] = storage
             write(folder/"feeds.json",state)
             write(folder/"dashboard.json",assemble(root,state,stamp))
-        check_news = force or news_due(state.get("news_check"),now)
+        check_news = force or news_due(state.get("news_check"),now) or state.get("news_feeds")!=sorted(FEEDS)
         if not (stats_due or moves_due or check_news or
                 state.get("storage")!=storage or state.get("retry_save")):
             return
@@ -166,8 +166,10 @@ def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
             queries.update(TRANSFERS)
             state["moves_check"] = stamp
         if check_news:
+            failures.difference_update(set(state.get("news_feeds",[]))-set(FEEDS))
             queries.update(FEEDS)
             state["news_check"] = stamp
+            state["news_feeds"] = sorted(FEEDS)
         stories = {}
         league_rows = state.setdefault("matches",{})
         updated = state.setdefault("updated",{})
@@ -272,7 +274,7 @@ def assemble(root,state,stamp):
                   stats_check=state.get("stats_check"),news_check=state.get("news_check"),
                   news_success=state.get("news_success"), storage=state.get("storage","Local snapshot"),
                   checked_stories=ai.get("batch_count",0),feed_count=len(FEEDS),
-                  feeds_ok=len(set(FEEDS)-set(state["failed"])),
+                  feeds_ok=len(set(FEEDS).intersection(state.get("news_feeds",[]))-set(state["failed"])),
                   failed=[cd.LEAGUES.get(k,k) for k in state["failed"]],
                   matched=sum(p["tm"] is not None for p in players),appearance_count=len(rows),
                   model=nt.MODEL,groq=ai.get("status","Waiting"),pending=ai.get("pending",0),
