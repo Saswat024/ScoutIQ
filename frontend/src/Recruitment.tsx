@@ -1,7 +1,8 @@
 import { type FormEvent, useContext, useMemo, useState } from 'react'
 import { ArrowLeftRight, ChevronRight, UsersRound, WandSparkles } from 'lucide-react'
 import { type Profile, type Player, leagues, money, profileUrl, roles, useApi, yearLabel } from './api'
-import { Busy, Desk, IdentityLink, PageTitle, Photo, Picker, Radar, Save } from './ui'
+import { Busy, Desk, IdentityLink, PageTitle, Picker, Radar, Save } from './ui'
+import { type Lineup, Pitch } from './Pitch'
 
 export function Compare({ first, second }: { first: number; second: number }) {
   const { players, year } = useContext(Desk)
@@ -182,47 +183,6 @@ export function Similar({ id }: { id: number }) {
   )
 }
 
-type Lineup = { players: Player[]; total_eur: number; optimal: boolean }
-function Pitch({ team, budget, formation }: { team: Lineup; budget: number; formation: string }) {
-  return (
-    <section className="box padded">
-      <div className="subhead">
-        <h2>
-          {formation} · {money(team.total_eur)}
-        </h2>
-        <span>{money(budget - team.total_eur)} left</span>
-      </div>
-      <div className="pitch">
-        <i />
-        <i />
-        {['FW', 'MF', 'DF', 'GK'].map((role) => (
-          <div key={role}>
-            {team.players
-              .filter((p) => p.position === role)
-              .map((p) => (
-                <a
-                  key={p.player_id}
-                  href={profileUrl(p)}
-                  title={p.name + ' · ' + p.club_name + ' · Index ' + p.index_score}
-                >
-                  <Photo p={p} />
-                  <span>{p.name.split(' ').at(-1)}</span>
-                  <small>{money(p.value_eur)}</small>
-                </a>
-              ))}
-          </div>
-        ))}
-      </div>
-      <p className="note">
-        {team.optimal
-          ? 'Best total index within these limits.'
-          : 'Feasible lineup. Optimality was not proven in the available time.'}{' '}
-        Select a player to open their profile.
-      </p>
-    </section>
-  )
-}
-
 type Limits = {
   season: number
   budget_eur: number
@@ -248,6 +208,7 @@ export function Builder() {
     club_id: null,
     max_signings: 11,
   })
+  const [revision, resetPitch] = useState(0)
   const [dirty, edit] = useState(false)
   const { value, error } = useApi<Lineup>('/v1/squad', limits)
   const clubs = useMemo(
@@ -271,6 +232,7 @@ export function Builder() {
       club_id: Number(club) || null,
       max_signings: club ? Number(f.get('signings')) : 11,
     })
+    resetPitch((n) => n + 1)
     edit(false)
   }
   return (
@@ -358,7 +320,7 @@ export function Builder() {
           </details>
         </form>
         {value ? (
-          <Pitch team={value} budget={limits.budget_eur} formation={limits.formation} />
+          <Pitch key={revision} team={value} budget={limits.budget_eur} formation={limits.formation} />
         ) : (
           <div className="box">
             <Busy error={error} />

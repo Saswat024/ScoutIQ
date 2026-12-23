@@ -433,6 +433,14 @@ code {
   color: var(--muted);
   font-weight: 550;
 }
+.custom-layout {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--accent);
+  font: 600 11px/1.5 'Inter Variable', sans-serif;
+  letter-spacing: 0;
+}
 .pitch {
   position: relative;
   margin-top: 18px;
@@ -440,9 +448,6 @@ code {
   background: repeating-linear-gradient(0deg, #164d48 0 10%, #195650 10% 20%);
   border-radius: 12px;
   min-height: 470px;
-  display: grid;
-  grid-template-rows: repeat(4, 1fr);
-  padding: 12px;
   color: white;
 }
 .pitch:before,
@@ -475,28 +480,62 @@ code {
   top: auto;
   bottom: 10px;
 }
-.pitch > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
+.pitch-field {
+  position: absolute;
+  inset: 54px min(10%, 62px);
 }
 .pitch a {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  overflow: hidden;
-  width: 20%;
+  width: min(22%, 108px);
+  border-radius: 10px;
   gap: 3px;
   font-weight: 600;
   font-size: 12px;
   text-align: center;
 }
-.pitch a:hover {
+.pitch a > * {
+  pointer-events: none;
+}
+.pitch a:hover,
+.pitch a:focus-visible {
   color: #a9f4e7;
+  z-index: 1;
 }
 .pitch a .photo {
   width: 49px;
   height: 49px;
   border: 2px solid #ffffffde;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.pitch a:hover .photo,
+.pitch a:focus-visible .photo {
+  box-shadow: 0 0 0 4px #b6ffed44;
+}
+.pitch.moving,
+.pitch.moving a {
+  cursor: grabbing;
+}
+.pitch a.moving-player {
+  z-index: 3;
+  filter: drop-shadow(0 5px 5px #06231fc9);
+  color: white;
+}
+.pitch a.moving-player .photo {
+  border-color: #82ffda;
+  box-shadow: 0 0 0 4px #42edbb66;
+}
+.pitch a.swap-player .photo {
+  outline: 2px dashed #ffec9d;
+  outline-offset: 6px;
 }
 .pitch a span:not(.photo) {
   max-width: 100%;
@@ -508,6 +547,47 @@ code {
   font-size: 11px;
   color: #b7eadd;
   line-height: 1.15;
+}
+.pitch-tools,
+.pitch-tools > div,
+.pitch-tools button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pitch-tools {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pitch-tools button {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 600;
+  min-height: 32px;
+  border-radius: 7px;
+  padding: 0 8px;
+  background: var(--soft);
+}
+.pitch-tools button:enabled:hover {
+  background: #e5dfff;
+}
+.pitch-tools svg.lucide {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.pitch-key-help {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.builder .pitch-note {
+  margin-top: 7px;
 }
 @media (max-width: 1050px) {
   .padded {
@@ -593,8 +673,10 @@ code {
     grid-template-columns: repeat(2, 1fr);
   }
   .pitch {
-    padding: 7px;
     min-height: 425px;
+  }
+  .pitch-field {
+    inset-block: 44px;
   }
   .pitch a {
     font-size: 10px;

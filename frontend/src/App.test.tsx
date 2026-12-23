@@ -114,6 +114,50 @@ test('builds an XI and explains an infeasible budget', async () => {
   fireEvent.click(screen.getByText('Build squad'))
   await screen.findByText(/No XI fits/, {}, wait)
 }, 20000)
+test('moves players freely, swaps teammates and restores the selected preset', async () => {
+  open('squad')
+  await screen.findByText(/Select a player to open/, {}, wait)
+  fireEvent.change(screen.getByLabelText('Formation'), { target: { value: '3-5-2' } })
+  fireEvent.click(screen.getByText('Build squad'))
+  await screen.findByText(/3-5-2 ·/, {}, wait)
+  const field = document.querySelector('.pitch-field') as HTMLDivElement
+  field.getBoundingClientRect = () => new DOMRect(0, 0, 600, 400)
+  const players = Array.from(field.querySelectorAll('a'))
+  const [first, second] = players
+  const layout = () => players.map((p) => [p.style.left, p.style.top])
+  const original = layout()
+  const rows = original.map(([, y]) => y)
+  expect([...new Set(rows)].map((v) => rows.filter((y) => v === y).length).sort()).toEqual([1, 2, 3, 5])
+  const reset = screen.getByRole('button', { name: 'Reset positions' }) as HTMLButtonElement
+  expect(reset.disabled).toBe(true)
+  first.setPointerCapture = vi.fn()
+  first.querySelector<HTMLElement>('.photo')!.getBoundingClientRect = () => new DOMRect(0, 0, 48, 48)
+  const pointer = { pointerId: 1, isPrimary: true, button: 0, clientX: 0, clientY: 0 }
+  fireEvent.pointerDown(first, pointer)
+  fireEvent.pointerMove(first, { ...pointer, clientX: 30, clientY: 40 })
+  expect(layout()[0]).not.toEqual(original[0])
+  fireEvent.pointerCancel(first, pointer)
+  expect(layout()).toEqual(original)
+  fireEvent.pointerDown(first, pointer)
+  fireEvent.pointerUp(first, { ...pointer, clientX: 900, clientY: 800 })
+  expect(layout()[0]).toEqual(['100%', '100%'])
+  expect(fireEvent.click(first, { detail: 1 })).toBe(false)
+  fireEvent.click(reset)
+  expect(layout()).toEqual(original)
+  fireEvent.pointerDown(first, pointer)
+  fireEvent.pointerUp(first, {
+    ...pointer,
+    clientX: (parseFloat(second.style.left) - parseFloat(first.style.left)) * 6,
+    clientY: (parseFloat(second.style.top) - parseFloat(first.style.top)) * 4,
+  })
+  expect(layout().slice(0, 2)).toEqual([original[1], original[0]])
+  fireEvent.click(reset)
+  fireEvent.keyDown(first, { key: 'ArrowRight' })
+  expect(layout()[0]).not.toEqual(original[0])
+  expect(layout().slice(1)).toEqual(original.slice(1))
+  fireEvent.click(screen.getByText('Build squad'))
+  expect(screen.queryByText('Custom')).toBeNull()
+}, 30000)
 test('model report and the transfer archive search work', async () => {
   open('models')
   await find('Transfer archive')
