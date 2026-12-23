@@ -1,1 +1,52 @@
 # ScoutIQ
+
+A football scouting dashboard for the five major European leagues. Explore the 2026/27 season, check transfers and reported club links, compare players, find replacements, and build a starting XI under a budget. The React and TypeScript frontend and the FastAPI service run at one origin.
+
+## Run with Docker
+
+```sh
+docker build -t scoutiq .
+docker run --rm -p 127.0.0.1:8000:10000 -e SCOUTIQ_REFRESH=0 scoutiq
+```
+
+Open [ScoutIQ](http://127.0.0.1:8000), [API docs](http://127.0.0.1:8000/docs), or the [model report](http://127.0.0.1:8000/report). The container listens on `PORT` and exposes `/health` after loading its data.
+
+## Develop locally
+
+Use Python 3.12 in a virtual environment and Node 22. Run these commands from the repository root.
+
+```sh
+python -m pip install -r requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+python -m scoutiq.launch --offline
+```
+
+To run the backend tests and React integration checks, build the frontend first.
+
+```sh
+python -m scoutiq.precompute .cache/forecasts
+export SCOUTIQ_PRECOMPUTED=.cache/forecasts
+python -m unittest discover -s tests
+python -m scoutiq.check_web
+```
+
+In PowerShell, replace the export line with `$env:SCOUTIQ_PRECOMPUTED = ".cache/forecasts"`. Omit the variable to serve predictions directly from the models.
+
+## Deployment
+
+Render runs the Dockerfile as a single web service. Use the free plan, branch `main`, Singapore region, and health check `/health`. The blueprint records these settings. Keep one worker to avoid duplicating the data and the refresh loop.
+
+The build verifies four frozen models and the historical feature tables against SHA-256 digests. It calculates forecasts and TreeSHAP contributions for every supported snapshot. At runtime the server reads these results from memory-mapped arrays. The original model files and training libraries stay in the build stage. The solver and player similarity search run on demand.
+
+The container starts with a saved dashboard. When `SCOUTIQ_REFRESH=1`, it checks whether player statistics (24 hours) or news (6 hours) are due while the process is running. Failed downloads retain prior results. A restart on ephemeral storage can restore the bundled snapshot. Use the dates in the app to assess freshness.
+
+Optional club-link extraction uses `openai/gpt-oss-120b` through Groq. Set `GROQ_API_KEY` as a server-side secret to enable new extractions. Without it, previously saved links and public feeds remain available. Only public story text is sent to the model. Never put credentials in Git or frontend variables.
+
+## Data and limitations
+
+- Historical features cover 2015/16 through 2025/26 and use the [Transfermarkt export](https://www.kaggle.com/datasets/davidcariboo/player-scores). Market values are dated observations. The 2026/27 feed does not retrain the models.
+- The models estimate next valuation, paid fee, future league minutes, and an experimental first-season transfer outcome. The last score is not a calibrated probability. See the evaluation report before using it.
+- [Open Matchday](https://github.com/oladeeayo/open-matchday) supplies current results. An asterisk marks provisional minutes. Selected corrections use Fantasy Premier League and LaLiga. Transfers use The Guardian, the Bundesliga and club announcements. Reported interest is separate from confirmed moves.
+- Images come from the Premier League and Transfermarkt. Third-party images, badges, headlines and statistics remain subject to their providers' terms. Font licenses are in `frontend/public`.
+- This repository contains deployment inputs and tests. Raw exports, notebooks, training runs, holdout labels, local secrets, virtual environments, and generated builds are excluded.

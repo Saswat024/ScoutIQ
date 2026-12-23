@@ -1,0 +1,1 @@
+"""ScoutIQ football transfer intelligence."""

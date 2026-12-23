@@ -1,0 +1,154 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScoutIQ · 2025/26 model review</title><style>*{box-sizing:border-box}
+body{margin:0;background:#f4f6f3;color:#143630;font:16px/1.55 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{width:min(1090px,94%);margin:auto}
+header{color:white;background:#0c322d;border-bottom:5px solid #bbf398}
+nav{display:flex;gap:24px;align-items:center;border-bottom:1px solid #45605d;padding:18px 0;margin-bottom:40px}
+nav strong{margin-right:auto;font-size:25px;letter-spacing:-1px}
+nav a{font-size:14px;color:#ebf7ee;text-decoration:none}
+nav a:hover{text-decoration:underline}
+nav span,header .tag,.strip b{color:#bcf294}
+.tag{color:#00775b;letter-spacing:.13em;font-size:12px;text-transform:uppercase;font-weight:700}
+h1,h2,h3{letter-spacing:-.04em;line-height:1.12;text-wrap:balance}
+h1{font-size:clamp(38px,5vw,64px);margin:14px 0 20px}
+header p{font-size:clamp(17px,2vw,21px);color:#d0e2dc;max-width:760px}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;color:#d6e8df;padding:20px 0 38px;font-size:14px}
+.strip b{display:block;font-size:clamp(26px,3vw,36px);letter-spacing:-.04em}
+section{background:white;border:1px solid #dce5e1;border-radius:12px;margin-top:22px;padding:clamp(20px,3vw,36px)}
+h2{font-size:clamp(24px,3vw,34px);margin:14px 0}
+h3{font-size:20px;margin:12px 0}
+p{margin:12px 0;max-width:86ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px;white-space:nowrap}
+th,td{border-bottom:1px solid #dfe7e4;text-align:right;padding:11px}
+th{background:#eef3f1;color:#43635a;font-size:13px}
+td:first-child,th:first-child{text-align:left;font-weight:600}
+td strong{color:#00634b}
+.note,small,footer{display:block;font-size:13px;color:#546d68;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:16px}
+.matrix{white-space:normal}
+.matrix td:not(:first-child){font-weight:700;font-size:22px}
+.good{background:#ddf4e9}
+.bad{background:#feeddf}
+aside{background:#fff3e2;border-left:4px solid #cb632f;padding:17px 22px;margin-top:16px;color:#723c23}
+summary{color:#016950;font-weight:600;cursor:pointer}
+.box{border-top:1px solid #d2e1de;padding-top:8px}
+.box h3{margin-bottom:3px}
+.bar{display:grid;grid-template-columns:45% 1fr 50px;align-items:center;gap:9px;margin-top:14px;font-size:14px}
+.bar strong{text-align:right}
+.bar i{background:#e8efec}
+.bar i,.bar b{height:10px;display:block;border-radius:3px}
+.bar b{background:#148369}
+footer{padding:28px 0}
+@media(max-width:840px){.grid{grid-template-columns:1fr;gap:8px}.strip{grid-template-columns:1fr 1fr}nav{gap:12px}.matrix td,.matrix th{padding:7px}.bar{font-size:13px}}
+@media print{body{background:white;font-size:10pt}header,header p,.strip,.strip b,nav span,header .tag{background:white;color:#143630}
+nav{margin-bottom:10px}nav a{display:none}header p{font-size:12pt}.strip{grid-template-columns:repeat(4,1fr);padding:5px 0}
+section{break-inside:avoid;border:0;padding:10px;margin-top:10px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+h1{font-size:26pt}h2{font-size:18pt}.scroll{overflow:visible}th,td{font-size:9pt;padding:6px}.bar{font-size:9pt}*{print-color-adjust:exact}}
+</style></head><body>
+<header><div class="wrap"><nav><strong>Scout<span>IQ</span></strong><a href="#results">Results</a><a href="#risk">Errors</a><a href="#drivers">SHAP</a></nav>
+<div class="tag">Phase 3C &nbsp; / &nbsp; Final evaluation &nbsp; / &nbsp; 2025/26</div>
+<h1>Where the forecasts held up</h1>
+<p>Market values and playing time improved on simple forecasts. The gain on fees was uncertain,
+and the transfer-success model missed most successful signings.</p>
+<div class="strip"><div><b>5,305</b>predictions</div><div><b>14.8%</b>less valuation error</div>
+<div><b>9.6%</b>less minutes error</div><div><b>36%</b>success recall</div></div></div></header>
+<main class="wrap">
+<section id="results"><div class="tag">01 &nbsp; / &nbsp; Scorecard</div><h2>Four models, one held-out season</h2>
+<p>Lower mean absolute error (MAE) is better. Higher average precision (AP) is better. The validation period covered 2023/24 and 2024/25.</p>
+<div class="scroll"><table><thead><tr><th>Task</th><th>Test rows</th><th>Test baseline</th><th>Validation</th><th>Final test</th><th>95% interval</th></tr></thead>
+<tbody><tr><td>Market value<small>LightGBM · MAE</small></td>
+        <td>2,430</td><td>€1.65m</td>
+        <td>€1.14m</td><td><strong>€1.41m</strong></td>
+        <td>€1.30m – €1.53m</td></tr><tr><td>Transfer fee<small>XGBoost · MAE</small></td>
+        <td>751</td><td>€3.89m</td>
+        <td>€3.58m</td><td><strong>€3.83m</strong></td>
+        <td>€3.48m – €4.25m</td></tr><tr><td>League minutes<small>CatBoost · MAE</small></td>
+        <td>1,801</td><td>706 min</td>
+        <td>636 min</td><td><strong>638 min</strong></td>
+        <td>615 min – 660 min</td></tr><tr><td>Transfer success<small>CatBoost · AP</small></td>
+        <td>323</td><td>0.529</td>
+        <td>0.606</td><td><strong>0.605</strong></td>
+        <td>0.533 – 0.686</td></tr></tbody></table></div>
+<p class="note">The euro baseline uses the last valuation, with a training median when missing. Minutes use the prior season.
+The AP baseline is the observed positive fraction. Intervals resample players 1,000 times, keeping each player's records together.</p>
+<div class="grid"><div><h3>Market value · R² 0.972</h3><p>The target was the next valuation within 90 days. Data ended on 12 June 2026.
+All observed updates came within 18 days of 24 May. Longer horizons remain untested.</p></div>
+<div><h3>Minutes · R² 0.254</h3><p>Forecasts used the previous season and covered returning players only.
+Mean absolute error fell by 67 minutes. A typical miss was still large, with a median absolute error of 546 minutes.</p></div></div></section>
+<section id="risk"><div class="tag">02 &nbsp; / &nbsp; Transfer risk</div>
+<h2>110 of 171 successful signings fell below the cutoff</h2>
+<div class="grid"><div><p>CatBoost ranked players with ROC AUC 0.570 and AP 0.605.
+At the fixed cutoff of 0.62, precision was 58.1%, recall was 35.7% and F1 was 0.442.</p>
+<p>Use this experimental score for exploration only. It measures a proxy based on minutes, positional contribution and value retention. A score of 0.62 means 62 points out of 100.</p></div>
+<div><table class="matrix"><tr><th>Observed outcome</th><th>Flagged</th><th>Below cutoff</th></tr>
+<tr><td>Success</td><td class="good">61</td><td class="bad">110</td></tr>
+<tr><td>Other</td><td class="bad">44</td><td class="good">108</td></tr></table>
+<p class="note">The 323 eligible arrivals occurred from July through August 2025. Missing follow-up and earlier arrivals outside the test window are excluded.</p></div></div>
+<aside><b>Missing prior position</b> &nbsp; Among 102 players in this group, 47 met the success definition.
+The model flagged 0. Do not use this cutoff to eliminate candidates.</aside></section>
+<section><div class="tag">03 &nbsp; / &nbsp; Fee estimates</div><h2>The largest fees were underestimated</h2>
+<p>The fee model reduced MAE by €61,628 across 751 paid moves. The paired 95% interval for the improvement ran from −€202k to +€284k.
+The latest valuation could perform just as well. Some paid loans may be included.</p>
+<div class="scroll"><table><tr><th>Reported fee</th><th>Moves</th><th>Baseline MAE</th><th>Model MAE</th><th>Signed error (€)</th></tr>
+<tr><td>Up to €5m</td><td>354</td><td>€1.85m</td>
+    <td>€1.53m</td><td>+0.85m</td></tr><tr><td>€5m–20m</td><td>268</td><td>€3.88m</td>
+    <td>€3.45m</td><td>-1.49m</td></tr><tr><td>€20m–50m</td><td>106</td><td>€8.35m</td>
+    <td>€9.06m</td><td>-6.95m</td></tr><tr><td>Over €50m</td><td>23</td><td>€14.80m</td>
+    <td>€19.42m</td><td>-19.32m</td></tr></table></div><p class="note">Signed error is prediction minus actual. The bands use observed fees to diagnose errors after scoring.
+There were only 23 moves above €50m.</p>
+<details><summary>See the three largest misses per regression</summary>
+<div class="scroll"><table><tr><th>Player</th><th>Task</th><th>Forecast</th><th>Actual</th><th>Absolute error</th></tr><tr><td>Khvicha Kvaratskhelia</td><td>Market value</td>
+            <td>€85.97m</td><td>€140.00m</td>
+            <td>€54.03m</td></tr><tr><td>Vitinha</td><td>Market value</td>
+            <td>€102.34m</td><td>€140.00m</td>
+            <td>€37.66m</td></tr><tr><td>João Neves</td><td>Market value</td>
+            <td>€103.27m</td><td>€140.00m</td>
+            <td>€36.73m</td></tr><tr><td>Alexander Isak</td><td>Transfer fee</td>
+            <td>€82.46m</td><td>€145.00m</td>
+            <td>€62.54m</td></tr><tr><td>Nick Woltemade</td><td>Transfer fee</td>
+            <td>€31.51m</td><td>€75.00m</td>
+            <td>€43.49m</td></tr><tr><td>Yoane Wissa</td><td>Transfer fee</td>
+            <td>€18.00m</td><td>€57.70m</td>
+            <td>€39.70m</td></tr><tr><td>Tiago Gabriel</td><td>League minutes</td>
+            <td>473 min</td><td>3,220 min</td>
+            <td>2,747 min</td></tr><tr><td>Vitor Reis</td><td>League minutes</td>
+            <td>578 min</td><td>3,138 min</td>
+            <td>2,560 min</td></tr><tr><td>Víctor Muñoz</td><td>League minutes</td>
+            <td>143 min</td><td>2,670 min</td>
+            <td>2,527 min</td></tr></table></div></details></section>
+<section id="drivers"><div class="tag">04 &nbsp; / &nbsp; TreeSHAP</div><h2>What moved the predictions?</h2>
+<p>Each panel shows the five features with the largest average absolute contributions. These describe model behavior.
+They cannot establish that changing one feature would cause a real-world outcome.</p>
+<div class="grid"><div class="box"><h3>Market value</h3><small>Log adjustment</small><div class="bar"><span>Age</span>
+            <i><b style="width:100.00%"></b></i><strong>0.050</strong></div><div class="bar"><span>Latest valuation</span>
+            <i><b style="width:66.61%"></b></i><strong>0.033</strong></div><div class="bar"><span>Minutes played</span>
+            <i><b style="width:56.37%"></b></i><strong>0.028</strong></div><div class="bar"><span>Club points per game</span>
+            <i><b style="width:45.11%"></b></i><strong>0.023</strong></div><div class="bar"><span>Valuation a year earlier</span>
+            <i><b style="width:42.50%"></b></i><strong>0.021</strong></div></div><div class="box"><h3>Transfer fee</h3><small>Log adjustment</small><div class="bar"><span>Age</span>
+            <i><b style="width:100.00%"></b></i><strong>0.111</strong></div><div class="bar"><span>Transfer year</span>
+            <i><b style="width:78.33%"></b></i><strong>0.087</strong></div><div class="bar"><span>Prior seasons</span>
+            <i><b style="width:41.36%"></b></i><strong>0.046</strong></div><div class="bar"><span>Days since last move</span>
+            <i><b style="width:34.51%"></b></i><strong>0.038</strong></div><div class="bar"><span>Valuation growth</span>
+            <i><b style="width:33.45%"></b></i><strong>0.037</strong></div></div><div class="box"><h3>League minutes</h3><small>Minutes</small><div class="bar"><span>Minutes played</span>
+            <i><b style="width:100.00%"></b></i><strong>266.6</strong></div><div class="bar"><span>Three-season mean minutes</span>
+            <i><b style="width:42.44%"></b></i><strong>113.2</strong></div><div class="bar"><span>Earlier moves</span>
+            <i><b style="width:24.81%"></b></i><strong>66.1</strong></div><div class="bar"><span>Share of match minutes</span>
+            <i><b style="width:19.94%"></b></i><strong>53.2</strong></div><div class="bar"><span>Days since valuation</span>
+            <i><b style="width:17.92%"></b></i><strong>47.8</strong></div></div><div class="box"><h3>Transfer success</h3><small>Score points out of 100</small><div class="bar"><span>Valuation a year earlier</span>
+            <i><b style="width:100.00%"></b></i><strong>0.549</strong></div><div class="bar"><span>Recent minutes per match</span>
+            <i><b style="width:78.98%"></b></i><strong>0.434</strong></div><div class="bar"><span>Age squared</span>
+            <i><b style="width:76.26%"></b></i><strong>0.419</strong></div><div class="bar"><span>Prior three-season minutes</span>
+            <i><b style="width:48.26%"></b></i><strong>0.265</strong></div><div class="bar"><span>Age</span>
+            <i><b style="width:46.17%"></b></i><strong>0.253</strong></div></div></div>
+<p class="note">Bars scale to the largest contribution within each panel. Encoded categories are combined before taking absolute values.
+For both euro models, SHAP explains only the adjustment on top of the prior valuation. The starting value itself is separate.</p>
+</section><section><div class="tag">05 &nbsp; / &nbsp; One prediction</div>
+<h2>Alexander Isak · €82.46m forecast, €145.00m paid</h2>
+<div class="grid"><div><p>The prior valuation was €120.00m. The model's base adjustment of +0.072
+plus the feature contributions gave a total log adjustment of -0.375.</p>
+<p>Positive numbers push the estimate up. Negative numbers push it down. The model has no information about the clubs' negotiations.</p></div>
+<div><table><tr><th>Driver</th><th>Log effect</th></tr><tr><td>Earlier career appearances</td><td>-0.096</td></tr><tr><td>Previous league</td><td>+0.094</td></tr><tr><td>Transfer year</td><td>-0.092</td></tr><tr><td>Prior seasons</td><td>-0.077</td></tr><tr><td>Days since last move</td><td>-0.055</td></tr>
+<tr><td>Other features combined</td><td>-0.220</td></tr></table></div></div>
+</section></main><footer class="wrap">ScoutIQ · Transfermarkt via davidcariboo/player-scores · Nominal euros · Models and cutoff locked before scoring</footer>
+</body></html>

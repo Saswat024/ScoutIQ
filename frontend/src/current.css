@@ -1,0 +1,409 @@
+.evidence-count {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+nav a[href='#current']::before,
+.season-banner > div:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #14a988;
+  margin-right: 7px;
+  box-shadow: 0 0 0 3px #15ac8e18;
+}
+footer.wrap span a {
+  display: inline;
+  color: var(--accent);
+}
+.season-banner,
+.season-banner > div,
+.season-strip,
+.current-tabs,
+.headline,
+.official-check,
+.source-link,
+.comparison-bars > div {
+  display: flex;
+  align-items: center;
+}
+.season-banner {
+  justify-content: space-between;
+  gap: 18px;
+  padding: 23px 30px;
+  background:
+    radial-gradient(ellipse 60% 340% at 70% 10%, #47398470, transparent),
+    linear-gradient(115deg, #181836, #24234c);
+  border-radius: 15px;
+  color: #c9c7ea;
+  font-size: 12px;
+}
+.season-banner b,
+.season-banner small,
+.headline small,
+.coverage small {
+  display: block;
+}
+.season-banner b {
+  color: white;
+  font: 750 21px var(--display);
+  letter-spacing: -0.025em;
+}
+.season-banner a:hover b {
+  color: #a0ffdf;
+}
+.season-banner > div {
+  gap: 15px;
+}
+.season-banner > div:before {
+  display: none;
+}
+.season-banner > div b {
+  font-size: 18px;
+}
+.season-banner > div small,
+.headline small,
+.coverage small {
+  font-size: 12px;
+  font-weight: 450;
+  margin-top: 4px;
+}
+.season-banner svg.lucide {
+  color: #98e9d3;
+  width: 31px;
+  height: 31px;
+}
+.current .feed-notes {
+  margin: 13px 0 18px;
+  padding: 8px 2px;
+}
+.current .feed-notes p {
+  font-size: 12px;
+}
+.coverage {
+  margin: 15px 0;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.current-tabs {
+  padding: 0 18px;
+  gap: 27px;
+  border-bottom: 1px solid var(--line);
+  overflow: auto;
+}
+.current-tabs a {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 16px 2px;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+.current-tabs a[aria-current],
+.current-tabs a:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.season-results .bar {
+  flex-wrap: wrap;
+}
+.season-results .bar .search {
+  flex: 1 1 215px;
+  min-width: 0;
+}
+.season-results .stats-note {
+  margin: 0;
+  padding: 12px 20px;
+}
+.stats-note a {
+  color: var(--accent);
+  font-weight: 600;
+}
+.season-stats :is(th, td):not(:first-child, :last-child) {
+  padding-inline: 8px;
+}
+.season-stats td .club span {
+  max-width: 145px;
+}
+.season-stats .identity {
+  font-size: 13px;
+  gap: 9px;
+}
+.valuation-date {
+  display: block;
+  font-size: 11px;
+  font-weight: 450;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.season-stats th button svg.lucide {
+  width: 13px;
+}
+.current .warning {
+  margin: 10px 0 18px;
+}
+.current .bar .caption {
+  margin-right: 7px;
+}
+.live-table td,
+.live-table th {
+  padding: 0 10px;
+}
+.live-table th button:hover {
+  color: var(--accent);
+}
+.live-table tr td:first-child,
+.live-table tr th:first-child {
+  padding-left: 20px;
+}
+.current .live-table .identity,
+.current .moves .identity {
+  font-size: 13px;
+}
+.moves span.identity:hover {
+  color: #202337;
+}
+.source-link {
+  display: inline-flex !important;
+  color: var(--accent);
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.source-link + .source-link {
+  margin-left: 10px;
+}
+.source-link svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.linked-name:hover,
+.headline:hover {
+  color: var(--accent);
+}
+.linked-name:hover,
+.source-link:hover {
+  text-decoration: underline;
+}
+.official-check {
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.official-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.official-check svg {
+  color: #058563;
+}
+.headline {
+  padding: 17px 22px;
+  border-top: 1px solid var(--line);
+  font-weight: 590;
+  gap: 14px;
+}
+.headline svg {
+  color: var(--accent);
+}
+.headline small {
+  color: var(--muted);
+}
+.headline svg:last-child {
+  margin-left: auto;
+}
+.season-strip {
+  background: linear-gradient(110deg, #eeebff, #f4f2ff);
+  color: #5638c8;
+  gap: 13px;
+  border-radius: 12px;
+  border: 1px solid #ded9f9;
+  margin: 18px 0;
+  padding: 15px 20px;
+  font-size: 13px;
+}
+.season-strip:hover {
+  border-color: #b3a2f6;
+}
+.season-strip > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+.season-strip span {
+  color: #4f516c;
+}
+.season-strip strong {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.current .metrics.now-stats {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.current .metrics.now-stats > div:nth-child(2) {
+  color: inherit;
+}
+.current .metrics.now-stats > div:nth-child(4) {
+  color: var(--accent);
+}
+.columns.now-grid {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+.now-grid td {
+  height: 54px;
+}
+.comparison-bars {
+  margin: 14px 0;
+}
+.comparison-bars > div {
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.comparison-bars i {
+  height: 6px;
+  border-radius: 4px;
+  background: #7054ec;
+  margin-top: 5px;
+  display: block;
+}
+.comparison-bars i + i {
+  background: #06ac92;
+}
+.current .transfer-block {
+  margin-top: 18px;
+}
+.current .transfer-block > .note {
+  padding: 0 23px 20px;
+}
+.current .transfer-block .inset + .note {
+  margin-top: 0;
+}
+.current .transfer-block .scroll {
+  border-radius: 0;
+}
+@media (max-width: 1160px) {
+  .top .wrap {
+    gap: 2vw;
+  }
+  nav {
+    gap: 1.7vw;
+  }
+  nav a {
+    font-size: 13px;
+  }
+  .current .metrics.now-stats {
+    grid-template-columns: repeat(4, 1fr);
+    row-gap: 16px;
+  }
+}
+@media (max-width: 950px) {
+  .columns.now-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .season-banner {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 19px;
+    gap: 14px;
+  }
+  .season-banner > div {
+    grid-column: 1/-1;
+  }
+  .season-strip > div {
+    flex-direction: column;
+  }
+  .current .bar {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 620px) {
+  .season-banner b {
+    font-size: 17px;
+  }
+  .season-banner > div b {
+    font-size: 16px;
+  }
+  .season-banner > div small,
+  .season-banner a {
+    font-size: 11px;
+  }
+  .current .bar .caption,
+  .season-strip strong {
+    display: none;
+  }
+  .season-strip {
+    gap: 10px;
+    padding: 12px;
+  }
+  .season-strip svg:last-child {
+    margin-left: auto;
+  }
+  .season-results .bar .search {
+    flex-basis: 100%;
+  }
+  .season-results .bar .select {
+    flex: 1 1 40%;
+  }
+  .season-results .bar .season select {
+    padding-left: 35px;
+  }
+  .season-results .bar .btn {
+    flex: 1 1 40%;
+  }
+  .current .current-tabs {
+    gap: 15px;
+    padding: 0 12px;
+  }
+  .current-tabs a {
+    font-size: 12px;
+  }
+  .current .metrics.now-stats > div {
+    padding: 0 6px;
+  }
+  .current .metrics.now-stats span {
+    font-size: 10px;
+  }
+  .current .metrics.now-stats b {
+    font-size: 16px;
+  }
+  .current .metrics.now-stats > div:nth-child(4) {
+    border: 0;
+  }
+  .current .actions .btn {
+    font-size: 12px;
+    padding: 0 11px;
+  }
+  .current .profile .bio {
+    flex-wrap: wrap;
+  }
+  .current .live-table tr > :first-child {
+    position: sticky;
+    left: 0;
+    background: white;
+    max-width: 160px;
+    padding-left: 10px;
+    box-shadow: 1px 0 0 var(--line);
+  }
+  .current .live-table .identity,
+  .current .moves .identity {
+    font-size: 12px;
+    gap: 8px;
+    max-width: 135px;
+    white-space: normal;
+  }
+  .current .live-table .photo,
+  .current .moves .photo {
+    width: 30px;
+    height: 30px;
+  }
+  .current .identity small {
+    font-size: 10.5px;
+  }
+}

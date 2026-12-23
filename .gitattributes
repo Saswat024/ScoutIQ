@@ -1,0 +1,7 @@
+* text=auto eol=lf
+data/** -text
+*.png binary
+*.jpg binary
+*.webp binary
+*.parquet binary
+*.joblib binary

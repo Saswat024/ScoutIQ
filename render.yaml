@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: scoutiq-saswat024
+    runtime: docker
+    region: singapore
+    plan: free
+    healthCheckPath: /health
+    branch: main
+    autoDeployTrigger: commit

@@ -1,0 +1,18 @@
+.env
+.env.*
+.venv/
+.cache/
+__pycache__/
+*.py[cod]
+*.zip
+*.tmp
+*.log
+*.tsbuildinfo
+.pytest_cache/
+node_modules/
+dist/
+forecasts/
+Transfermarkt dataset/
+data/raw/
+data/phase3c/holdout/
+data/phase2/*labels*

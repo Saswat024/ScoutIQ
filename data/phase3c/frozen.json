@@ -1,0 +1,60 @@
+{
+  "season": "2025/26",
+  "manifest_sha256": "0a9046147dc210573b2b27b1d7bfa3376e41f778461f28b25fcf879944a15413",
+  "inputs": {
+    "manifest.json": "0a9046147dc210573b2b27b1d7bfa3376e41f778461f28b25fcf879944a15413",
+    "season_features.parquet": "3d847a8bc8199f20fa0b8f332708934c1e51189b03fa1ad0971ffab2f3f95e73",
+    "transfer_features.parquet": "941a70a58036bd2d7cf1caf94abb2730125c8f1010bc07997ebb2b55c1da7cfe",
+    "market_labels.parquet": "8a304ba26d44d52c9a474192d918a47d54544dcd1e412527eaece0032c0e0aa3",
+    "fee_labels.parquet": "b5075cab75b1b12eeece88e5f92681075be58243fd4df74b5c26152242d2e165",
+    "career_labels.parquet": "35c9bb01a023893b51822d7cf2709e099919307307ca7d4f18a1cedff65dca57",
+    "success_labels.parquet": "518a258e0a35fbcb382c02ee2a0865d601ffa5b90bb9fefc4603e7faa7462661"
+  },
+  "selection_sha256": "b307454de8258880bc1852d8df34dee1379bff8816844c4d8fb99364fca97421",
+  "models": {
+    "market": {
+      "file": "market/LightGBM.joblib",
+      "engine": "LightGBM",
+      "sha256": "8d88fa1a7e09322e3c80d1d2ad1229c15df524c95172675b3ee4ce5405f785c0",
+      "target": "next_value_eur",
+      "threshold": null,
+      "metric": "MAE",
+      "validation": 1139583.203654213,
+      "rows": 2430,
+      "mode": "anchor_mae"
+    },
+    "fee": {
+      "file": "fee/XGBoost.joblib",
+      "engine": "XGBoost",
+      "sha256": "64f609f735d087d89d38efb9627b81efca55fae6de0c17163df7d84233a9d029",
+      "target": "fee_eur",
+      "threshold": null,
+      "metric": "MAE",
+      "validation": 3583842.000312157,
+      "rows": 751,
+      "mode": "anchor_mae"
+    },
+    "career": {
+      "file": "career/CatBoost.joblib",
+      "engine": "CatBoost",
+      "sha256": "6a04e34325dcffa6fa32607e9fd604b7e3bd944e8ba07f66635ff03ef3b80ecc",
+      "target": "next_minutes",
+      "threshold": null,
+      "metric": "MAE",
+      "validation": 636.3871091422644,
+      "rows": 1801,
+      "mode": "mae"
+    },
+    "success": {
+      "file": "success/CatBoost.joblib",
+      "engine": "CatBoost",
+      "sha256": "65dbdeba57601e03b608c271dd4f939cab58758fcbbfbb6329027bf73736bd2b",
+      "target": "success_60",
+      "threshold": 0.62,
+      "metric": "AP",
+      "validation": 0.6057634829432678,
+      "rows": 323,
+      "mode": "score"
+    }
+  }
+}

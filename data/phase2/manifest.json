@@ -1,0 +1,256 @@
+{
+  "matrices": {
+    "season": {
+      "keys": [
+        "player_id",
+        "season"
+      ],
+      "features": [
+        "season",
+        "goals",
+        "assists",
+        "minutes",
+        "appearances",
+        "club_count",
+        "league_count",
+        "position",
+        "age",
+        "value_eur",
+        "competition_id",
+        "ppg",
+        "rank",
+        "goals_p90",
+        "assists_p90",
+        "contributions_p90",
+        "seasons_played",
+        "career_minutes",
+        "career_appearances",
+        "minutes_per_game",
+        "limited_minutes",
+        "minutes_change",
+        "contributions_change_p90",
+        "minutes_mean_3",
+        "minutes_var_3",
+        "contributions_mean_3",
+        "contributions_var_3",
+        "lag_value_eur",
+        "valuation_age_days",
+        "lag_age_days",
+        "value_growth_pct",
+        "log_value",
+        "moves_seen",
+        "league_changes",
+        "paid_moves",
+        "days_since_move"
+      ],
+      "categorical": [
+        "position",
+        "competition_id"
+      ],
+      "rows": 28957
+    },
+    "transfer": {
+      "keys": [
+        "player_id",
+        "as_of",
+        "from_club_id"
+      ],
+      "features": [
+        "age",
+        "value_eur",
+        "prior_position",
+        "prior_appearances",
+        "prior_goals",
+        "prior_assists",
+        "prior_minutes",
+        "month",
+        "year",
+        "prior_age_days",
+        "has_prior_stats",
+        "prior_competition_id",
+        "prior_ppg",
+        "prior_rank",
+        "prior_seasons_played",
+        "prior_career_minutes",
+        "prior_career_appearances",
+        "prior_minutes_change",
+        "prior_contributions_change_p90",
+        "prior_minutes_mean_3",
+        "prior_minutes_var_3",
+        "prior_contributions_mean_3",
+        "prior_contributions_var_3",
+        "from_ppg",
+        "from_rank",
+        "from_competition_id",
+        "from_stats_age_days",
+        "prior_goals_p90",
+        "prior_assists_p90",
+        "prior_contributions_p90",
+        "days_since_match",
+        "recent_appearances",
+        "recent_minutes",
+        "recent_goals",
+        "recent_assists",
+        "window_complete",
+        "recent_goals_p90",
+        "recent_assists_p90",
+        "recent_contributions_p90",
+        "lag_value_eur",
+        "valuation_age_days",
+        "lag_age_days",
+        "value_growth_pct",
+        "log_value",
+        "moves_seen",
+        "league_changes",
+        "paid_moves",
+        "days_since_move"
+      ],
+      "categorical": [
+        "prior_position",
+        "prior_competition_id",
+        "from_competition_id"
+      ],
+      "rows": 22157
+    }
+  },
+  "tasks": {
+    "market": {
+      "matrix": "season",
+      "targets": [
+        "next_value_eur"
+      ],
+      "rows": 28957,
+      "eligible": {
+        "test": 2430,
+        "train": 19656,
+        "validation": 4151
+      },
+      "available_by_target": {
+        "next_value_eur": {
+          "test": 2430,
+          "train": 19656,
+          "validation": 4151
+        }
+      }
+    },
+    "career": {
+      "matrix": "season",
+      "targets": [
+        "next_minutes",
+        "next_goals",
+        "next_assists",
+        "next_goals_p90",
+        "next_assists_p90",
+        "next_contributions_p90",
+        "next_value_eur",
+        "value_change_pct"
+      ],
+      "rows": 26273,
+      "eligible": {
+        "test": 1801,
+        "train": 12631,
+        "validation": 3660
+      },
+      "available_by_target": {
+        "next_minutes": {
+          "test": 1801,
+          "train": 12631,
+          "validation": 3660
+        },
+        "next_goals": {
+          "test": 1801,
+          "train": 12631,
+          "validation": 3660
+        },
+        "next_assists": {
+          "test": 1801,
+          "train": 12631,
+          "validation": 3660
+        },
+        "next_goals_p90": {
+          "test": 1801,
+          "train": 12631,
+          "validation": 3660
+        },
+        "next_assists_p90": {
+          "test": 1801,
+          "train": 12631,
+          "validation": 3660
+        },
+        "next_contributions_p90": {
+          "test": 1801,
+          "train": 12631,
+          "validation": 3660
+        },
+        "next_value_eur": {
+          "test": 1786,
+          "train": 12622,
+          "validation": 3651
+        },
+        "value_change_pct": {
+          "test": 1775,
+          "train": 12515,
+          "validation": 3634
+        }
+      }
+    },
+    "fee": {
+      "matrix": "transfer",
+      "targets": [
+        "fee_eur"
+      ],
+      "rows": 5646,
+      "eligible": {
+        "test": 751,
+        "train": 3482,
+        "validation": 1413
+      },
+      "available_by_target": {
+        "fee_eur": {
+          "test": 751,
+          "train": 3482,
+          "validation": 1413
+        }
+      }
+    },
+    "success": {
+      "matrix": "transfer",
+      "targets": [
+        "success_60",
+        "score"
+      ],
+      "rows": 4610,
+      "eligible": {
+        "test": 323,
+        "train": 1914,
+        "validation": 738
+      },
+      "available_by_target": {
+        "success_60": {
+          "test": 323,
+          "train": 1914,
+          "validation": 738
+        },
+        "score": {
+          "test": 323,
+          "train": 1914,
+          "validation": 738
+        }
+      }
+    }
+  },
+  "last_quote": "2026-06-12",
+  "quality": {
+    "excluded_market_crossings": 19,
+    "excluded_early_arrivals": 281,
+    "success_status": {
+      "scored": 3256,
+      "no_club_appearance": 596,
+      "missing_or_stale_end_value": 278,
+      "not_yet_observed": 207,
+      "club_outside_scope": 175,
+      "missing_or_stale_initial_value": 98
+    },
+    "unobserved_next_season": 8181
+  }
+}
