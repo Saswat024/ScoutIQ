@@ -14,6 +14,15 @@ import {
 import { date, norm, useApi, yearLabel } from './api'
 import { Busy, Photo, Role, Save } from './ui'
 import { SeasonStats } from './SeasonStats'
+import {
+  Breakdown,
+  CompetitionFilter,
+  CoverageNote,
+  includesCode,
+  linesFor,
+  totals,
+  useCups,
+} from './Competitions'
 import './current.css'
 
 type Identity = {
@@ -499,7 +508,7 @@ export function CurrentStrip({ id }: { id: number }) {
     <a href={'#current/tm/' + id} className="season-strip">
       <Radio />
       <div>
-        <b>2026/27 update</b>
+        <b>2026/27 league update</b>
         {p && (
           <span>
             {p.team} · {p.apps} apps · {p.goals} goals · {p.assists} assists
@@ -528,8 +537,26 @@ export function CurrentProfile({
 }) {
   const { revision } = useUpdates()
   const { value, error } = useApi<Detail>('/v1/current/players/' + namespace + '/' + id + '?view=' + revision)
+  const { data, scope } = useCups()
+  const om = value?.player?.om
+  const log = useApi<(Omit<FullPlayer['recent'][number], 'league'> & { code: string })[]>(
+    om ? '/v1/competitions/current/' + om + '/matches?v=' + revision : null,
+  )
   if (!value) return <Busy error={error} />
-  const { player: p, moves, links } = value
+  const { player: league, moves, links } = value
+  const selected = league && totals(league, linesFor(data, 2026, league.om), scope)
+  const recent = log.value
+    ?.filter((m) => includesCode(scope, m.code))
+    .slice(-5)
+    .reverse()
+    .map((m) => ({ ...m, league: m.code === 'league' ? league?.league : data.names[m.code] }))
+  const p = league &&
+    selected && {
+      ...league,
+      ...selected,
+      minute_source: selected.hasCup ? null : league.minute_source,
+      recent: recent ?? (includesCode(scope, 'league') ? league.recent : []),
+    }
   const identity = p ?? moves[0] ?? links[0]
   if (!identity)
     return (
@@ -568,10 +595,17 @@ export function CurrentProfile({
         <div>
           <div className="bio">{p && <Role role={p.position} />}2026/27</div>
           <h1>{name}</h1>
-          <p>{p ? p.team + ' · ' + p.league + ' · Last played ' + date(p.date) : 'Transfer updates only'}</p>
+          <p>
+            {p ? p.team + ' · ' + p.league + ' · Last league match ' + date(p.date) : 'Transfer updates only'}
+          </p>
         </div>
         <div className="actions">
           {p && <Save p={{ name, player_id: p.tm ?? -p.om }} full />}
+          {p && (
+            <a className="btn" href={'#compare/live/' + p.om}>
+              Compare
+            </a>
+          )}
           {p?.tm && old && (
             <>
               <a href={'#player/' + p.tm + '/' + old.season} className="btn primary">
@@ -581,27 +615,43 @@ export function CurrentProfile({
           )}
         </div>
       </section>
-      {p && (
+      {p && league && (
         <>
-          <div className="metrics box now-stats">
-            {stats.map(([label, n]) => (
-              <div key={label}>
-                <span>{label}</span>
-                <b>{n}</b>
-              </div>
-            ))}
+          <div className="cup-control">
+            <CompetitionFilter />
+            <CoverageNote year={2026} />
           </div>
-          <p className="note">
-            {p.minute_source
-              ? 'Season minutes from ' + p.minute_source + '.'
-              : '* Minutes are provisional. The match feed may undercount substitutions.'}{' '}
-            {p.yellow} yellow cards · {p.red} red cards.{' '}
-            {p.teams.length > 1 ? 'Includes appearances for ' + p.teams.join(' and ') + '.' : ''} Forecasts
-            remain limited to completed historical snapshots.
-          </p>
+          {p.apps ? (
+            <>
+              <div className="metrics box now-stats">
+                {stats.map(([label, n]) => (
+                  <div key={label}>
+                    <span>{label}</span>
+                    <b>{n}</b>
+                  </div>
+                ))}
+              </div>
+              <p className="note">
+                {p.minute_source
+                  ? 'Season minutes from ' + p.minute_source + '.'
+                  : '* Minutes are provisional. The match feed may undercount substitutions.'}{' '}
+                {p.yellow} yellow cards · {p.red} red cards.{' '}
+                {p.teams.length > 1 ? 'Includes appearances for ' + p.teams.join(' and ') + '.' : ''}{' '}
+                Forecasts remain limited to completed historical snapshots.
+              </p>
+            </>
+          ) : (
+            <p className="note">No recorded appearances in this selection.</p>
+          )}
+          <Breakdown p={league} year={2026} id={p.om} />
           <div className="columns now-grid">
             <section className="box">
               <h2 className="inset">Recent appearances</h2>
+              {!p.recent.length && (
+                <p className="note">
+                  {log.error || (log.value ? 'No matching appearances.' : 'Loading matches…')}
+                </p>
+              )}
               <div className="scroll">
                 <table>
                   <thead>
@@ -613,9 +663,12 @@ export function CurrentProfile({
                   </thead>
                   <tbody>
                     {p.recent.map((m) => (
-                      <tr key={m.date}>
+                      <tr key={m.date + m.opponent}>
                         <td>{date(m.date)}</td>
-                        <td>{m.opponent}</td>
+                        <td>
+                          {m.opponent}
+                          <span className="cup-badge">{m.league}</span>
+                        </td>
                         <td>{m.goals}</td>
                         <td>{m.assists}</td>
                         <td>{m.shots}</td>
@@ -630,12 +683,12 @@ export function CurrentProfile({
               {old ? (
                 <>
                   <p>
-                    Current totals against {yearLabel(old.season)} at {old.club_name}.
+                    League totals against {yearLabel(old.season)} at {old.club_name}.
                   </p>
                   {[
-                    ['Appearances', p.apps, old.appearances],
-                    ['Goals', p.goals, old.goals],
-                    ['Assists', p.assists, old.assists],
+                    ['Appearances', league.apps, old.appearances],
+                    ['Goals', league.goals, old.goals],
+                    ['Assists', league.assists, old.assists],
                   ].map(([label, a, b]) => (
                     <div className="comparison-bars" key={label}>
                       <div>
@@ -656,10 +709,6 @@ export function CurrentProfile({
               ) : (
                 <p>No unambiguous match in the historical season data.</p>
               )}
-              <p className="note">
-                Last {p.recent.length} appearances · {p.recent.reduce((sum, m) => sum + m.goals, 0)} goals and{' '}
-                {p.recent.reduce((sum, m) => sum + m.assists, 0)} assists.
-              </p>
             </section>
           </div>
         </>

@@ -27,6 +27,7 @@ import {
 import type { CurrentPlayer } from './Current'
 import { Filter } from './Explorer'
 import { Spotlight } from './Spotlight'
+import { CompetitionFilter, CoverageNote, linesFor, totals, useCups } from './Competitions'
 import { Busy, Club, Desk, Photo, Role, Save, Season } from './ui'
 
 type ArchiveRow = Pick<
@@ -162,6 +163,7 @@ export function SeasonStats({
   const archive = mode === 'archive'
   const shortlist = mode === 'shortlist'
   const { saved } = useContext(Desk)
+  const { data, scope, select } = useCups()
   const [year, setYear] = useState(archive ? 0 : currentYear)
   const [f, set] = useState(filters)
   const [more, expand] = useState(false)
@@ -176,9 +178,18 @@ export function SeasonStats({
     if (!year) return [...current, ...(history || [])]
     return (history || []).filter((p) => p.season === year)
   }, [current, history, year, saved, shortlist])
+  const scoped = useMemo<Row[]>(
+    () =>
+      pool.flatMap<Row>((p) => {
+        const stats = totals(p, linesFor(data, seasonOf(p), 'season' in p ? p.tm : p.om), scope)
+        if (!stats.apps) return []
+        return [{ ...p, ...stats, minute_source: stats.hasCup || 'season' in p ? null : p.minute_source }]
+      }),
+    [pool, data, scope],
+  )
   const rows = useMemo(() => {
     const needle = norm(f.search)
-    const filtered = pool.filter((p) => {
+    const filtered = scoped.filter((p) => {
       if (f.league && p.league !== f.league) return false
       if (f.role && p.position !== f.role) return false
       if (p.minutes < +f.minutes || p.goals < +f.goals || p.assists < +f.assists) return false
@@ -199,14 +210,15 @@ export function SeasonStats({
         a.name.localeCompare(b.name)
       )
     })
-  }, [pool, f, sort, descending])
+  }, [scoped, f, sort, descending])
   const size = archive ? 15 : 12
   const pages = Math.ceil(rows.length / size)
   const index = Math.max(0, Math.min(page, pages - 1))
   const start = index * size
-  const active = Object.values(f).some(Boolean)
+  const active = Object.values(f).some(Boolean) || scope !== 'all'
   const count = [f.minutes, f.goals, f.assists].filter(Boolean).length
   function update(change: Partial<typeof f>) {
+    if (change === filters) select('all')
     set({ ...f, ...change })
     go(0)
   }
@@ -218,7 +230,7 @@ export function SeasonStats({
   const waiting = archive && year !== currentYear && !history
   return (
     <>
-      {mode === 'explorer' && <Spotlight current={current} />}
+      {mode === 'explorer' && <Spotlight current={scoped as CurrentPlayer[]} />}
       {!archive && (
         <div className="page-title">
           <div className="title-count">
@@ -292,6 +304,7 @@ export function SeasonStats({
                 <option key={league}>{league}</option>
               ))}
             </Filter>
+            <CompetitionFilter onChange={() => go(0)} />
             <Filter label="All positions" value={f.role} onChange={(role) => update({ role })}>
               {Object.entries(roles).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -307,6 +320,7 @@ export function SeasonStats({
               {more ? <X /> : <SlidersHorizontal />}Filters{count > 0 && ' (' + count + ')'}
             </button>
           </div>
+          <CoverageNote year={year} />
           {more && (
             <div className="extra grid-controls">
               <label>
@@ -419,9 +433,9 @@ export function SeasonStats({
       <p className="note stats-note">
         Market values show the latest available Transfermarkt estimate for each player as of the date shown.{' '}
         {archive && !year && 'Each row covers one player in one season. The 2026/27 season is in progress. '}
-        {through && 'Latest matches through ' + date(through) + '. '}
+        {through && 'Latest league matches through ' + date(through) + '. '}
         {year && year < currentYear
-          ? 'League totals from Transfermarkt.'
+          ? 'Historical statistics from Transfermarkt.'
           : '* Provisional minutes from Open Matchday may undercount substitutions.'}
         {!archive && (
           <>

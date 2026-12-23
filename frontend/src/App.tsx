@@ -6,6 +6,7 @@ import { Explorer } from './Explorer'
 import { PlayerProfile, Models } from './Profile'
 import { Compare, Similar, Builder } from './Recruitment'
 import { AllSeasons, CurrentProfile, LiveExplorer } from './Current'
+import { CompetitionProvider } from './Competitions'
 
 const links = {
   players: 'Player explorer',
@@ -29,18 +30,21 @@ export default function App() {
   const [menu, show] = useState(false)
   const [saved, save] = useState<number[]>(readSaved)
   const [warning, warn] = useState(false)
-  const [section, rawId, other] = hash.slice(1).split('/')
+  const [section, rawId, other, opponent] = hash.slice(1).split('/')
   const page = section || 'players'
   const id = Number(rawId)
   const [season, choose] = useState(2025)
   const explorer = page === 'players' || page === 'shortlist'
-  const year = explorer
-    ? years.includes(id)
-      ? id
-      : currentYear
-    : page === 'player' && years.includes(Number(other))
-      ? Number(other)
-      : season
+  const liveCompare = page === 'compare' && rawId === 'live'
+  const year = liveCompare
+    ? currentYear
+    : explorer
+      ? years.includes(id)
+        ? id
+        : currentYear
+      : page === 'player' && years.includes(Number(other))
+        ? Number(other)
+        : season
   const useArchive = page !== 'current' && year !== currentYear
   const { value: players, error } = useApi<Player[]>(useArchive ? '/v1/explore/' + year : null)
   useEffect(() => {
@@ -80,6 +84,16 @@ export default function App() {
     }
   }
   const active = page === 'player' ? 'players' : page
+  const cupYear =
+    page === 'current'
+      ? rawId === 'tm' || rawId === 'om'
+        ? currentYear
+        : !rawId || rawId === 'players'
+          ? 0
+          : null
+      : explorer || page === 'player' || page === 'compare'
+        ? year
+        : null
   function content() {
     switch (page) {
       case 'models':
@@ -102,6 +116,7 @@ export default function App() {
       case 'player':
         return <PlayerProfile key={id} id={id} />
       case 'compare':
+        if (liveCompare) return <Compare first={Number(other)} second={Number(opponent)} />
         return <Compare first={id} second={Number(other)} />
       case 'similar':
         return <Similar id={id} />
@@ -152,18 +167,20 @@ export default function App() {
             Browser storage is unavailable. This shortlist will last until you reload.
           </p>
         )}
-        {players || !useArchive ? (
-          content()
-        ) : (
-          <>
-            <Busy error={error} />
-            {error && (
-              <button className="btn" onClick={() => location.reload()}>
-                Retry
-              </button>
-            )}
-          </>
-        )}
+        <CompetitionProvider season={cupYear}>
+          {players || !useArchive ? (
+            content()
+          ) : (
+            <>
+              <Busy error={error} />
+              {error && (
+                <button className="btn" onClick={() => location.reload()}>
+                  Retry
+                </button>
+              )}
+            </>
+          )}
+        </CompetitionProvider>
       </main>
       <footer className="wrap">
         <span>

@@ -1,39 +1,83 @@
 import { type FormEvent, useContext, useMemo, useState } from 'react'
 import { ArrowLeftRight, ChevronRight, UsersRound, WandSparkles } from 'lucide-react'
-import { type Profile, type Player, leagues, money, profileUrl, roles, useApi, yearLabel } from './api'
-import { Busy, Desk, IdentityLink, PageTitle, Picker, Radar, Save } from './ui'
+import {
+  currentYear,
+  type Profile,
+  type Player,
+  leagues,
+  money,
+  profileUrl,
+  roles,
+  useApi,
+  yearLabel,
+} from './api'
+import { Busy, Desk, IdentityLink, PageTitle, Picker, Radar, Save, Season } from './ui'
+import type { CurrentPlayer } from './Current'
 import { type Lineup, Pitch } from './Pitch'
+import { CompetitionFilter, CoverageNote, linesFor, per90, totals, useCups } from './Competitions'
 
 export function Compare({ first, second }: { first: number; second: number }) {
   const { players, year } = useContext(Desk)
-  const a = players.find((p) => p.player_id === first) || players[0]
-  const b = players.find((p) => p.player_id === second && p !== a) || players.find((p) => p !== a)!
-  const left = useApi<Profile>('/v1/players/' + a.player_id + '/profile')
-  const right = useApi<Profile>('/v1/players/' + b.player_id + '/profile')
+  const live = year === currentYear
+  const current = useApi<{ players: CurrentPlayer[] }>(live ? '/v1/current' : null)
+  const candidates = useMemo(
+    () =>
+      !live
+        ? players
+        : (current.value?.players ?? []).map((p) => ({
+            ...p,
+            player_id: p.om,
+            club_name: p.team,
+            season: year,
+            image_url: p.image,
+            age: null,
+            forecast: null,
+          })),
+    [players, live, current.value, year],
+  )
+  const a = candidates.find((p) => p.player_id === first) || candidates[0]
+  const b = candidates.find((p) => p.player_id === second && p !== a) || candidates.find((p) => p !== a)
+  const left = useApi<Profile>(!live && a ? '/v1/players/' + a.player_id + '/profile' : null)
+  const right = useApi<Profile>(!live && b ? '/v1/players/' + b.player_id + '/profile' : null)
   const x = left.value?.history.find((p) => p.season === year)
   const y = right.value?.history.find((p) => p.season === year)
+  const { data, scope } = useCups()
+  if (!a || !b) return <Busy error={current.error} />
+  const href = (p: typeof a) => (live ? '#players/om/' + p.player_id : profileUrl(p))
+  const one = totals(a, linesFor(data, year, a.player_id), scope)
+  const two = totals(b, linesFor(data, year, b.player_id), scope)
   function change(i: number, j: number) {
-    location.hash = 'compare/' + i + '/' + j
+    location.hash = (live ? 'compare/live/' : 'compare/') + i + '/' + j
   }
   const rows = [
-    ['Age', a.age, b.age],
+    ...(!live ? [['Age', a.age, b.age]] : []),
     ['Position', roles[a.position], roles[b.position]],
     ['Market value', money(a.value_eur), money(b.value_eur)],
-    ['Forecast', money(a.forecast), money(b.forecast)],
-    ['Appearances', a.appearances, b.appearances],
-    ['Minutes', a.minutes, b.minutes],
-    ['Goals', a.goals, b.goals],
-    ['Assists', a.assists, b.assists],
-    ['Goals + assists / 90', a.contributions_p90.toFixed(2), b.contributions_p90.toFixed(2)],
+    ...(!live ? [['Forecast', money(a.forecast), money(b.forecast)]] : []),
+    ['Appearances', one.apps || null, two.apps || null],
+    ['Minutes', one.apps ? one.minutes : null, two.apps ? two.minutes : null],
+    ['Goals', one.apps ? one.goals : null, two.apps ? two.goals : null],
+    ['Assists', one.apps ? one.assists : null, two.apps ? two.assists : null],
+    ['G/A', one.apps ? one.goals + one.assists : null, two.apps ? two.goals + two.assists : null],
+    ['Goals / 90', per90(one.goals, one.minutes), per90(two.goals, two.minutes)],
+    [
+      'Goals + assists / 90',
+      per90(one.goals + one.assists, one.minutes),
+      per90(two.goals + two.assists, two.minutes),
+    ],
   ]
   return (
     <>
-      <PageTitle title="Compare players" desc="Select two players from the same season." />
+      <div className="page-title">
+        <h1>Compare players</h1>
+        <Season currentUrl="#compare/live" />
+      </div>
       <div className="comp-picks">
         <Picker
           id={a.player_id}
           omit={b.player_id}
           label="First player"
+          options={candidates}
           onPick={(id) => change(id, b.player_id)}
         />
         <button className="btn" aria-label="Swap players" onClick={() => change(b.player_id, a.player_id)}>
@@ -43,22 +87,29 @@ export function Compare({ first, second }: { first: number; second: number }) {
           id={b.player_id}
           omit={a.player_id}
           label="Second player"
+          options={candidates}
           onPick={(id) => change(a.player_id, id)}
         />
       </div>
-      <div className="columns">
-        <section className="box padded">
-          <h2>Performance profile</h2>
-          {x && y ? <Radar rows={[x, y]} /> : <Busy error={left.error || right.error} />}
-          <p className="note">
-            Small samples inflate per-90 rates. Check minutes before drawing conclusions.
-          </p>
-        </section>
+      <div className="cup-control">
+        <CompetitionFilter />
+        <CoverageNote year={year} />
+      </div>
+      <div className={live ? 'live-compare' : 'columns'}>
+        {!live && (
+          <section className="box padded">
+            <h2>League performance profile</h2>
+            {x && y ? <Radar rows={[x, y]} /> : <Busy error={left.error || right.error} />}
+            <p className="note">
+              Small samples inflate per-90 rates. Check minutes before drawing conclusions.
+            </p>
+          </section>
+        )}
         <section className="box padded comparison">
           <div>
-            <a href={profileUrl(a)}>{a.name}</a>
+            <a href={href(a)}>{a.name}</a>
             <span>{yearLabel(year)}</span>
-            <a href={profileUrl(b)}>{b.name}</a>
+            <a href={href(b)}>{b.name}</a>
           </div>
           {rows.map(([label, left, right]) => (
             <div key={label}>
@@ -69,6 +120,9 @@ export function Compare({ first, second }: { first: number; second: number }) {
           ))}
         </section>
       </div>
+      <p className="note">
+        A dash means no recorded value. {live && 'Minutes and per-90 figures are provisional.'}
+      </p>
     </>
   )
 }

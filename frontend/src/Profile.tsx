@@ -15,6 +15,7 @@ import {
 import { Busy, Club, Desk, Photo, Radar, Role, Save, Season } from './ui'
 import { Trend } from './Spotlight'
 import { CurrentStrip } from './Current'
+import { Breakdown, CompetitionFilter, CoverageNote, linesFor, totals, useCups } from './Competitions'
 
 function signed(v: number) {
   return (v > 0 ? '+' : '') + v.toFixed(4)
@@ -145,6 +146,7 @@ function Predictions({ id, year, moves }: { id: number; year?: number; moves: Mo
 
 export function PlayerProfile({ id }: { id: number }) {
   const { year, players } = useContext(Desk)
+  const { data, scope } = useCups()
   const { value, error } = useApi<Profile>('/v1/players/' + id + '/profile')
   if (!value) return <Busy error={error} />
   const p = value.history.find((row) => row.season === year)
@@ -156,6 +158,7 @@ export function PlayerProfile({ id }: { id: number }) {
       </div>
     )
   const rows = value.history.filter((row) => row.season <= year)
+  const stats = totals(p, linesFor(data, year, id), scope)
   const forecast = players.find((row) => row.player_id === id)?.forecast
   const events = value.transfers.filter((m) => m.as_of <= p.as_of)
   return (
@@ -198,14 +201,18 @@ export function PlayerProfile({ id }: { id: number }) {
           </a>
         </div>
       </section>
+      <div className="cup-control">
+        <CompetitionFilter />
+        <CoverageNote year={year} />
+      </div>
       <div className="metrics box">
         {[
           ['Market value', money(p.value_eur)],
           ['Forecast', money(forecast)],
-          ['Appearances', p.appearances],
-          ['Minutes', p.minutes.toLocaleString('en-GB')],
-          ['Goals', p.goals],
-          ['Assists', p.assists],
+          ['Appearances', stats.apps || '—'],
+          ['Minutes', stats.apps ? stats.minutes.toLocaleString('en-GB') : '—'],
+          ['Goals', stats.apps ? stats.goals : '—'],
+          ['Assists', stats.apps ? stats.assists : '—'],
         ].map(([k, v]) => (
           <div key={k}>
             <span>{k}</span>
@@ -213,6 +220,8 @@ export function PlayerProfile({ id }: { id: number }) {
           </div>
         ))}
       </div>
+      {!stats.apps && <p className="note">No recorded appearances in this selection.</p>}
+      <Breakdown p={p} year={year} id={id} />
       <CurrentStrip id={id} />
       <div className="columns profile-grid">
         <div className="stack">
@@ -220,7 +229,7 @@ export function PlayerProfile({ id }: { id: number }) {
             <Trend history={rows} />
           </div>
           <section className="box padded">
-            <h2>Performance profile</h2>
+            <h2>League performance profile</h2>
             <Radar rows={[p]} />
           </section>
         </div>

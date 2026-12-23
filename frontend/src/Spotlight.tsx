@@ -1,9 +1,11 @@
 import { media } from './media'
-import { useContext, useState } from 'react'
+import { useState } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Crosshair } from 'lucide-react'
 import { type HistoryRow, type Profile, date, money, profileUrl, roles, useApi, yearLabel } from './api'
-import { Busy, Club, Desk, Save } from './ui'
-import type { CurrentPlayer, FullPlayer } from './Current'
+import { Busy, Club, Save } from './ui'
+import type { CurrentPlayer } from './Current'
+import type { Player } from './api'
+import { includesCode, useCups } from './Competitions'
 
 type MetricSetter = (value: string) => void
 export function Trend({
@@ -77,6 +79,7 @@ function TrendPlot({ title, data, onMetric }: { title: string; data: Point[]; on
         {onMetric ? (
           <select aria-label="Spotlight metric" value={title} onChange={(e) => onMetric(e.target.value)}>
             <option>Market value</option>
+            <option>Selected goals</option>
             <option>League goals</option>
           </select>
         ) : (
@@ -132,16 +135,33 @@ function TrendPlot({ title, data, onMetric }: { title: string; data: Point[]; on
 }
 
 const features = [418560, 598577, 433177]
-function LeagueTrend({ player, onMetric }: { player: CurrentPlayer; onMetric: MetricSetter }) {
-  const { value, error } = useApi<{ player: FullPlayer }>(
-    '/v1/current/players/om/' + player.om + '?asof=' + player.date,
+function GoalTrend({
+  player,
+  onMetric,
+  metric,
+}: {
+  player: CurrentPlayer
+  onMetric: MetricSetter
+  metric: string
+}) {
+  const { scope } = useCups()
+  const { value, error } = useApi<{ code: string; date: string; goals: number; assists: number }[]>(
+    '/v1/competitions/current/' + player.om + '/matches?asof=' + player.date,
   )
   if (!value) return <Busy error={error} />
-  const points = value.player?.progress ?? []
+  let goals = 0,
+    assists = 0
+  const matches = value
+    .filter((m) => includesCode(metric === 'League goals' ? 'league' : scope, m.code))
+    .map((m) => ({ date: m.date, goals: (goals += m.goals), assists: (assists += m.assists) }))
+  const points =
+    matches.length <= 6
+      ? matches
+      : Array.from({ length: 6 }, (_, i) => matches[Math.round((i * (matches.length - 1)) / 5)])
   if (!points.length) return <div className="trend">No match history available.</div>
   return (
     <TrendPlot
-      title="League goals"
+      title={metric}
       onMetric={onMetric}
       data={points.map((p) => ({
         amount: p.goals,
@@ -154,8 +174,13 @@ function LeagueTrend({ player, onMetric }: { player: CurrentPlayer; onMetric: Me
   )
 }
 
-export function Spotlight({ current }: { current?: CurrentPlayer[] }) {
-  const { players } = useContext(Desk)
+export function Spotlight({
+  current,
+  archive: players = [],
+}: {
+  current?: CurrentPlayer[]
+  archive?: Player[]
+}) {
   const [index, setIndex] = useState(0)
   const [metric, setMetric] = useState('Market value')
   const available = features.filter((id) =>
@@ -164,7 +189,7 @@ export function Spotlight({ current }: { current?: CurrentPlayer[] }) {
   const id = available[index] ?? available[0]
   const live = current?.find((p) => p.tm === id)
   const past = current ? undefined : players.find((p) => p.player_id === id)
-  const showGoals = live && metric === 'League goals'
+  const showGoals = live && metric !== 'Market value'
   const { value, error } = useApi<Profile>(id && !showGoals ? '/v1/players/' + id + '/profile' : null)
   if (!live && !past) return null
   const p = live
@@ -226,7 +251,7 @@ export function Spotlight({ current }: { current?: CurrentPlayer[] }) {
         </button>
       </div>
       {showGoals ? (
-        <LeagueTrend key={id} player={live} onMetric={setMetric} />
+        <GoalTrend key={id} player={live} onMetric={setMetric} metric={metric} />
       ) : value ? (
         <Trend history={value.history} latest={live} onMetric={live ? setMetric : undefined} />
       ) : (

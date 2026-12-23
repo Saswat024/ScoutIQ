@@ -25,6 +25,68 @@ function open(hash: string) {
   history.replaceState({}, '', '/#' + hash)
   render(<App />)
 }
+const selectCup = (value: string) =>
+  fireEvent.change(screen.getByLabelText('Competition'), { target: { value } })
+test('filters historical goals by competition without changing league totals', async () => {
+  open('players/2024')
+  const table = (await screen.findByRole('table', {}, wait)) as HTMLTableElement
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Kylian Mbappe' } })
+  const goals = () =>
+    table.tBodies[0].rows[0].cells[within(table).getByText('Goals').closest('th')!.cellIndex].textContent
+  expect(goals()).toBe('42')
+  selectCup('CL')
+  expect(goals()).toBe('7')
+  selectCup('domestic')
+  expect(goals()).toBe('2')
+  selectCup('league')
+  expect(goals()).toBe('31')
+  selectCup('CDF')
+  expect(screen.getByText(/No player records for this selection/)).toBeTruthy()
+  expect(screen.getByText('No players found')).toBeTruthy()
+}, 20000)
+
+test('shows the same UCL totals in the live explorer, chart, profile and comparison', async () => {
+  open('players')
+  const table = (await screen.findByRole('table', {}, wait)) as HTMLTableElement
+  selectCup('CL')
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Erling Haaland' } })
+  const goals =
+    table.tBodies[0].rows[0].cells[within(table).getByText('Goals').closest('th')!.cellIndex].textContent
+  fireEvent.change(await screen.findByLabelText('Spotlight metric', {}, wait), {
+    target: { value: 'Selected goals' },
+  })
+  const chart = await screen.findByRole('region', { name: 'Selected goals history' }, wait)
+  expect(chart.querySelector('.trend-value')?.firstChild?.textContent).toBe(goals)
+  fireEvent.click(within(table).getByRole('link'))
+  const breakdown = await screen.findByRole('table', { name: 'Competition breakdown' }, wait)
+  expect(
+    within(breakdown).getByRole('button', { name: 'Champions League' }).closest('tr')!.cells[3].textContent,
+  ).toBe(goals)
+  expect((screen.getByLabelText('Competition') as HTMLSelectElement).value).toBe('CL')
+  fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Compare' }))
+  await screen.findByLabelText('First player', {}, wait)
+  expect(screen.getByText('Goals').previousSibling?.textContent).toBe(goals)
+  expect((screen.getByLabelText('Season') as HTMLSelectElement).value).toBe('2026')
+}, 20000)
+
+test('uses the same historical cup splits in All seasons and in the profile', async () => {
+  open('current')
+  const table = (await screen.findByRole('table', {}, wait)) as HTMLTableElement
+  fireEvent.change(screen.getByLabelText('Season'), { target: { value: '2024' } })
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Kylian Mbappe' } })
+  selectCup('CDR')
+  expect(table.tBodies[0].rows.length).toBe(1)
+  fireEvent.click(within(table).getByRole('link'))
+  const detail = (await screen.findByRole(
+    'table',
+    { name: 'Competition breakdown' },
+    wait,
+  )) as HTMLTableElement
+  expect(detail.tFoot?.rows[0].cells[5].textContent).toBe('46')
+  expect((screen.getByLabelText('Competition') as HTMLSelectElement).value).toBe('CDR')
+  fireEvent.click(within(detail).getByRole('button', { name: 'Total covered' }))
+  expect((screen.getByLabelText('Competition') as HTMLSelectElement).value).toBe('all')
+}, 20000)
 test.each(['players', 'players/2025', 'current'])(
   'G/A sums goals and assists and sorts in %s',
   async (route) => {

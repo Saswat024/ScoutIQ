@@ -121,13 +121,16 @@ export function Picker({
   onPick,
   omit,
   label,
+  options,
 }: {
   id: number
   onPick: (n: number) => void
   omit?: number
   label: string
+  options?: (Pick<Identity, 'player_id' | 'name' | 'club_name' | 'image_url'> & { position: string })[]
 }) {
-  const { players } = useContext(Desk)
+  const { players: historical } = useContext(Desk)
+  const players = options ?? historical
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const wrap = useRef<HTMLDivElement>(null)

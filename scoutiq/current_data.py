@@ -65,12 +65,16 @@ def club(s):
     return ALIASES.get(name,name)
 
 
-def parse_matches(raw, code, today):
+def parse_matches(raw, code, today, *, cup=None):
     reader = csv.DictReader(StringIO(raw.decode("utf-8-sig"),newline=None))
     matches = {}
+    ambiguous = set()
     for r in reader:
         day = date.fromisoformat(r["date"])
         if day>today or not date(2026,7,1)<=day<=date(2027,6,30):
+            continue
+        # Some cup benches include unused substitutes without recorded minutes.
+        if cup and r["minutes"] == "" and r["starter"] == "0" and r["position"] == "SUB":
             continue
         row = {k:int(r[k]) for k in STATS}
         pid = int(r["player_id"])
@@ -80,10 +84,17 @@ def parse_matches(raw, code, today):
         if row["minutes"] == 0 and not row["starter"] and r["position"] == "SUB":
             continue
         row.update(om=pid,name=r["name"].strip(),team=r["team"],date=day.isoformat(),
-                   position=r["position"],league=LEAGUES[code],
+                   position=r["position"],league=cup or LEAGUES[code],
                    opponent=r["away" if r["side"]=="H" else "home"])
         key = (day,pid)
+        if key in ambiguous:
+            continue
         if key in matches and matches[key] != row:
+            # Some cup feeds reuse IDs for namesakes on different teams.
+            if cup and matches[key]["team"] != row["team"]:
+                ambiguous.add(key)
+                del matches[key]
+                continue
             raise ValueError("Conflicting appearance")
         matches[key] = row
     if not matches:

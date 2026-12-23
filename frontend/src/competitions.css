@@ -1,0 +1,150 @@
+.directory .bar {
+  flex-wrap: wrap;
+}
+.directory .bar .search {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+.select.cup-select {
+  width: 215px;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+}
+.select.cup-select select {
+  padding-left: 37px;
+  text-overflow: ellipsis;
+}
+.cup-select svg:first-child {
+  color: var(--accent);
+}
+.cup-coverage {
+  color: var(--muted);
+  margin: 0 22px 14px;
+  font-size: 12px;
+}
+.cup-coverage summary {
+  cursor: pointer;
+  width: fit-content;
+  color: #64587c;
+  font-weight: 550;
+}
+.cup-coverage p {
+  margin-top: 8px;
+}
+.cup-coverage ul {
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+  max-height: 195px;
+  overflow: auto;
+}
+.cup-coverage li {
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+.cup-coverage b {
+  color: var(--ink);
+  margin-right: 10px;
+}
+.cup-control {
+  display: flex;
+  align-items: center;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+  margin: 18px 0 12px;
+}
+.cup-control .cup-coverage {
+  flex: 1 1 255px;
+  margin: 0;
+}
+.cup-breakdown {
+  margin: 16px 0;
+}
+.cup-heading {
+  padding: 20px 23px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.cup-heading span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cup-heading i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-left: 8px;
+}
+.cup-heading i,
+.cup-bars i {
+  background: var(--accent);
+}
+.cup-heading i + i,
+.cup-bars i + i {
+  background: #15ac8e;
+}
+.cup-breakdown table {
+  font-variant-numeric: tabular-nums;
+  min-width: 710px;
+}
+.cup-breakdown :is(td, th):not(:first-child) {
+  text-align: right;
+}
+.cup-breakdown button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-weight: 650;
+}
+.cup-breakdown button:hover,
+.cup-active button {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.cup-active {
+  background: #f8f7ff;
+}
+.cup-bars {
+  display: flex;
+  width: 145px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #eeeff6;
+  margin-top: 6px;
+}
+.cup-breakdown tfoot {
+  background: var(--soft);
+  font-weight: 700;
+}
+.cup-breakdown .note {
+  margin: 12px 22px 16px;
+}
+.cup-badge {
+  display: block;
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 600;
+}
+@media (max-width: 860px) {
+  .directory .bar .search {
+    flex-basis: 100%;
+  }
+  .bar .select.cup-select {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .cup-coverage {
+    margin-inline: 16px;
+  }
+  .cup-heading {
+    padding: 16px;
+  }
+}

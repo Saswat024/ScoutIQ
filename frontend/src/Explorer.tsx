@@ -16,12 +16,14 @@ import {
 import { diff, goalContributions, leagues, money, norm, type Player, roles, yearLabel } from './api'
 import { Club, Desk, IdentityLink, Role, Save, Season } from './ui'
 import { Spotlight } from './Spotlight'
+import { CompetitionFilter, CoverageNote, linesFor, totals, useCups } from './Competitions'
 
 const columns = {
   name: 'Player',
   position: 'Position',
   age: 'Age',
   club_name: 'Club',
+  appearances: 'Apps',
   minutes: 'Minutes',
   goals: 'Goals',
   assists: 'Assists',
@@ -102,13 +104,23 @@ export function Explorer({ shortlist = false }: { shortlist?: boolean }) {
     () => (shortlist ? players.filter((p) => saved.includes(p.player_id)) : players),
     [players, saved, shortlist],
   )
-  const matched = useMemo(() => selectPlayers(pool, f, sort, desc), [pool, f, sort, desc])
+  const { data, scope, select } = useCups()
+  const scoped = useMemo(
+    () =>
+      pool.flatMap((p) => {
+        const stats = totals(p, linesFor(data, year, p.player_id), scope)
+        return stats.apps ? [{ ...p, ...stats, appearances: stats.apps }] : []
+      }),
+    [pool, data, year, scope],
+  )
+  const matched = useMemo(() => selectPlayers(scoped, f, sort, desc), [scoped, f, sort, desc])
   const last = Math.max(0, Math.ceil(matched.length / size) - 1)
   const index = Math.min(page, last),
     start = index * size
-  const active = Object.values(f).some(Boolean)
+  const active = Object.values(f).some(Boolean) || scope !== 'all'
   const count = [f.max_age, f.max_eur, f.minutes, f.positive].filter(Boolean).length
   function update(data: Partial<Filters>) {
+    if (data === empty) select('all')
     set({ ...f, ...data })
     go(0)
   }
@@ -119,7 +131,7 @@ export function Explorer({ shortlist = false }: { shortlist?: boolean }) {
   }
   return (
     <>
-      {!shortlist && year === 2025 && <Spotlight />}
+      {!shortlist && year === 2025 && <Spotlight archive={scoped} />}
       <div className="page-title">
         <div className="title-count">
           <h1>{shortlist ? 'Shortlist' : 'Player explorer'}</h1>
@@ -166,6 +178,7 @@ export function Explorer({ shortlist = false }: { shortlist?: boolean }) {
                 <option key={l}>{l}</option>
               ))}
             </Filter>
+            <CompetitionFilter onChange={() => go(0)} />
             <Filter label="All positions" value={f.position} onChange={(position) => update({ position })}>
               {Object.entries(roles).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -181,6 +194,7 @@ export function Explorer({ shortlist = false }: { shortlist?: boolean }) {
               {more ? <X /> : <SlidersHorizontal />}Filters{count > 0 ? ' (' + count + ')' : ''}
             </button>
           </div>
+          <CoverageNote year={year} />
           {more && (
             <div className="extra grid-controls">
               <label>
@@ -257,6 +271,7 @@ export function Explorer({ shortlist = false }: { shortlist?: boolean }) {
                     <td>
                       <Club p={p} />
                     </td>
+                    <td>{p.appearances}</td>
                     <td>{p.minutes.toLocaleString('en-GB')}</td>
                     <td>{p.goals}</td>
                     <td>{p.assists}</td>

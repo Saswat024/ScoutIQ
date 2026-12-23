@@ -45,6 +45,12 @@ Optional club-link extraction uses `openai/gpt-oss-120b` through Groq. Set `GROQ
 
 ## Data and limitations
 
+Player explorer, All seasons, profiles and comparisons default to all covered competitions. The competition control switches between league, European ties, qualifying, domestic cups and super cups. Only players with a covered league appearance that season are listed. The league club remains the directory label after a move. The model inputs, forecasts, radar percentiles, replacement search and squad builder remain league-only.
+
+The archive uses Transfermarkt game and player IDs. Run `python -m scoutiq.cup_history` with the raw export available locally to regenerate the historical cup file. Carabao Cup seasons follow fixture dates. Conference League main-round estimates use recorded lineups and substitution, dismissal and goal events with score checks. The first two editions lack usable lineups. Some other competitions miss fixtures and the Coupe de France has no player feed in this snapshot.
+
+Daily refreshes match Open Matchday IDs and names to the current league directory. Each failed cup feed retains its last saved records. Open the coverage details for dates and missing competitions. The API at `/v1/competitions/{season}` accepts season start years, or 0 for all, and an optional competition code such as `?competition=CL`. Each player maps to lists ordered by code, club name, appearances, minutes, goals and assists. Live splits append shots, shots on target, saves, starts, yellow and red cards.
+
 - Historical features cover 2015/16 through 2025/26 and use the [Transfermarkt export](https://www.kaggle.com/datasets/davidcariboo/player-scores). Market values are dated observations. The 2026/27 feed does not retrain the models.
 - The models estimate next valuation, paid fee, future league minutes, and an experimental first-season transfer outcome. The last score is not a calibrated probability. See the evaluation report before using it.
 - [Open Matchday](https://github.com/oladeeayo/open-matchday) supplies current results. An asterisk marks provisional minutes. Selected corrections use Fantasy Premier League and LaLiga. Transfers use The Guardian, the Bundesliga and club announcements. Reported interest is separate from confirmed moves.

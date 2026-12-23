@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .inference import DESCRIPTIONS, SCALES, TASKS, UNITS, digest, infer, load_bundles
 from .scouting import Directory, register, STATS
 from .precompute import ForecastStore
-from . import live
+from . import competitions, live
 
 Task = Literal["market", "fee", "career", "success"]
 SEASON_TASKS = ("market", "career")
@@ -165,7 +165,7 @@ def create_app(root=None, *, cache=None, refresh=False):
                 worker.join(timeout=2)
             del app.state.service
 
-    api = FastAPI(title="ScoutIQ", version="0.5.0", lifespan=lifespan,
+    api = FastAPI(title="ScoutIQ", version="0.6.0", lifespan=lifespan,
                   description="Search a player, choose a historical snapshot and request a prediction.")
 
     @api.get("/health")
@@ -202,6 +202,7 @@ def create_app(root=None, *, cache=None, refresh=False):
 
     register(api, data_root)
     live.register(api, data_root)
+    competitions.register(api, data_root)
     api.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=4)
     project = Path(__file__).resolve().parents[1]
     report = project / "ScoutIQ-2025-26.html"

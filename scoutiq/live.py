@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from . import current_data as cd
 from . import news_tools as nt
 from . import portraits
+from . import competitions
 
 FPL = "https://fantasy.premierleague.com/api/bootstrap-static/"
 LALIGA = "https://www.laliga.com/en-BR/player/raphinha"
@@ -149,6 +150,7 @@ def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
         # Retain the last complete data on a failed, empty or truncated download.
         with ThreadPoolExecutor(max_workers=4) as pool:
             responses = {k:pool.submit(fetch,k,v) for k,v in queries.items()}
+            cups = {k:pool.submit(fetch,k,v) for k,v in competitions.SOURCES.items()} if stats_due else {}
             for name,job in responses.items():
                 try:
                     raw = job.result()
@@ -199,6 +201,8 @@ def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
         dashboard = assemble(root,state,stamp)
         write(folder/"feeds.json",state)
         write(folder/"dashboard.json",dashboard)
+        if cups and dashboard.get("players"):
+            competitions.snapshot(root,cups,dashboard["players"],league_rows,today)
         return dashboard["status"]
 
 
