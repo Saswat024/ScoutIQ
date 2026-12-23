@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 from . import current_data as cd
 from . import news_tools as nt
 from . import portraits
-from . import competitions
+from . import competitions, link_store
 
 FPL = "https://fantasy.premierleague.com/api/bootstrap-static/"
 LALIGA = "https://www.laliga.com/en-BR/player/raphinha"
@@ -27,7 +27,7 @@ WINDOW = "https://www.theguardian.com/football/transfer-window"
 SOURCES = {code: cd.BASE+code+"/players_2627.csv" for code in cd.LEAGUES}
 SOURCES.update(fpl=FPL,llp=LALIGA)
 FEEDS = {name: info[0] for name,info in nt.RSS.items()}
-FEEDS.update(moves=cd.MOVES,bund=cd.BUND,winterde=cd.WINTER_DE)
+TRANSFERS = dict(moves=cd.MOVES,bund=cd.BUND,winterde=cd.WINTER_DE)
 GUARD = Lock()
 DEFAULT = nt.ROOT/"data"
 
@@ -126,6 +126,12 @@ def due(checked, now, hours):
     return not checked or datetime.fromisoformat(checked)+timedelta(hours=hours)<=now
 
 
+def news_due(checked, now):
+    # The external schedule targets odd minutes in each even UTC hour.
+    # Use the same two-hour window even if a previous check ran a few minutes late.
+    return not checked or int(datetime.fromisoformat(checked).timestamp()//7200)<int(now.timestamp()//7200)
+
+
 def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
     now = now or datetime.now(timezone.utc)
     stamp, today = now.isoformat(timespec="seconds"), now.date()
@@ -133,15 +139,33 @@ def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
     with GUARD:
         state = read(folder/"feeds.json",{})
         stats_due = force or due(state.get("stats_check"),now,24)
-        news_due = force or due(state.get("news_check"),now,6)
-        if not stats_due and not news_due:
+        moves_due = force or due(state.get("moves_check"),now,6)
+        db = link_store.configured()
+        restored = False
+        storage = "Local snapshot"
+        if db:
+            try:
+                restored = link_store.restore(state)
+                storage = "Supabase"
+            except (OSError,ValueError,TypeError,KeyError):
+                storage = "Storage unavailable"
+        if restored and state.get("matches"):
+            state["storage"] = storage
+            write(folder/"feeds.json",state)
+            write(folder/"dashboard.json",assemble(root,state,stamp))
+        check_news = force or news_due(state.get("news_check"),now)
+        if not (stats_due or moves_due or check_news or
+                state.get("storage")!=storage or state.get("retry_save")):
             return
         failures = set(state.get("failed",[]))
         queries = {}
         if stats_due:
             queries.update(SOURCES)
             state["stats_check"] = stamp
-        if news_due:
+        if moves_due:
+            queries.update(TRANSFERS)
+            state["moves_check"] = stamp
+        if check_news:
             queries.update(FEEDS)
             state["news_check"] = stamp
         stories = {}
@@ -178,7 +202,7 @@ def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
                     failures.discard(name)
                 except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,csv_error,xml_error):
                     failures.add(name)
-        if news_due and date(2026,12,20)<=today<=date(2027,3,1):
+        if moves_due and date(2026,12,20)<=today<=date(2027,3,1):
             try:
                 window = winter(fetch,today)
                 if window and len(window)>=len(state.get("winter",[]))*.97:
@@ -187,8 +211,10 @@ def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
                 failures.discard("winter")
             except (OSError,ValueError,KeyError,TypeError,IndexError):
                 failures.add("winter")
-        if news_due:
+        if check_news:
             state["ai"] = nt.analyse(stories,state.get("ai",{}),now,send)
+            if set(FEEDS)-failures and state["ai"]["status"] in ("Checked","Up to date"):
+                state["news_success"] = stamp
             cutoff = (today-timedelta(days=10)).isoformat()
             headlines = {h["url"]:h for h in state.get("news",[]) if h["date"]>=cutoff}
             for s in stories.values():
@@ -196,6 +222,16 @@ def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
                                             title=s["title"])
             state["news"] = sorted(headlines.values(),key=lambda h:h["date"],reverse=True)[:25]
         state["failed"] = sorted(failures)
+        if db and (check_news or state.get("retry_save")):
+            try:
+                if storage != "Supabase":
+                    raise ValueError("No previous state available")
+                link_store.save(state)
+                state.pop("retry_save",None)
+            except (OSError,ValueError,TypeError,KeyError):
+                storage = "Storage unavailable"
+                state["retry_save"] = True
+        state["storage"] = storage
         if not league_rows:
             raise RuntimeError("No player data available")
         dashboard = assemble(root,state,stamp)
@@ -234,6 +270,9 @@ def assemble(root,state,stamp):
                  "source":SOURCES[k],"updated":state["updated"][k]} for k,v in state["matches"].items()]
     status = dict(season="2026/27",refreshed=stamp,coverage=coverage,
                   stats_check=state.get("stats_check"),news_check=state.get("news_check"),
+                  news_success=state.get("news_success"), storage=state.get("storage","Local snapshot"),
+                  checked_stories=ai.get("batch_count",0),feed_count=len(FEEDS),
+                  feeds_ok=len(set(FEEDS)-set(state["failed"])),
                   failed=[cd.LEAGUES.get(k,k) for k in state["failed"]],
                   matched=sum(p["tm"] is not None for p in players),appearance_count=len(rows),
                   model=nt.MODEL,groq=ai.get("status","Waiting"),pending=ai.get("pending",0),
@@ -265,6 +304,13 @@ def register(api,root):
             if cache.get("version")!=version:
                 cache.update(data=read(path,{}),version=version)
             return cache["data"]
+
+    @api.get("/v1/links/status")
+    def link_status():
+        status = current()["status"]
+        return JSONResponse({k:status.get(k) for k in ("news_check","news_success","storage","groq",
+                            "pending","checked_stories","feed_count","feeds_ok")},
+                            headers={"Cache-Control":"no-store"})
 
     @api.get("/v1/current")
     def directory():

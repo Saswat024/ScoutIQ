@@ -1,3 +1,26 @@
+.link-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 15px 20px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.link-status strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+.link-status strong svg {
+  width: 14px;
+  height: 14px;
+}
+.link-status b {
+  color: var(--ink);
+}
 .evidence-count {
   display: block;
   font-size: 11px;

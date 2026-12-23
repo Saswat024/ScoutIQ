@@ -25,7 +25,12 @@ RSS = {
     "BBC Sport": ("https://feeds.bbci.co.uk/sport/football/rss.xml", ("bbc.co.uk", "bbc.com")),
     "ESPN": ("https://www.espn.com/espn/rss/soccer/news", ("espn.com", "espn.co.uk")),
     "The Guardian": ("https://www.theguardian.com/football/series/rumourmill/rss", ("theguardian.com",)),
+    "Football Italia": ("https://football-italia.net/feed/", ("football-italia.net",)),
+    "Football España": ("https://www.football-espana.net/feed", ("football-espana.net",)),
+    "Get French Football News": ("https://www.getfootballnewsfrance.com/feed/", ("getfootballnewsfrance.com",)),
 }
+MAX_BATCHES = 4
+QUEUE_LIMIT = 300
 
 
 def key():
@@ -76,8 +81,9 @@ def feed(data, outlet, now):
             continue
         if not safe_link(url, RSS[outlet][1]) or not title:
             continue
-        if not re.search(r"\b(transfer\w*|rumou?rs?|gossip|interest\w*|target\w*|linked|bid|sign\w*|loan|"
-                         r"talks|move|swoop|want|eye\w*|approach\w*|offer|negotiat\w*)\b", title+" "+text, re.I):
+        if not re.search(r"\b(transfer\w*|rumou?rs?|gossip|interest\w*|target\w*|linked|bids?|sign(?:s|ed|ing)?|loan|"
+                         r"talks|move|swoop|wants?|eyeing|approach\w*|offers?|negotiat\w*|pursu\w*|monitor\w*|"
+                         r"shortlist\w*|weighing up|set to join|keen on)\b", title+" "+text, re.I):
             continue
         story_id = hashlib.sha256((url+title+text).encode()).hexdigest()[:16]
         stories[story_id] = dict(id=story_id, outlet=outlet, url=url, title=title, summary=text,
@@ -139,7 +145,7 @@ def validate(claim, story):
         return False
     if len(canonical(claim.player).split()) < 2 or canonical(claim.player)==canonical(claim.destination):
         return False
-    rules = {"Interest":r"interest|link|target|want|weighing|eyeing|consider|monitor|pursu|keen|chase",
+    rules = {"Interest":r"interest|link|target|want|weighing|eyeing|consider|monitor|pursu|keen|chase|shortlist",
              "Talks":r"talks|negotiat|discussions", "Bid":r"\bbid\b|\boffer\b",
              "Denied":r"deni|reject|ruled out|no interest|no plans|not interested|dismiss|not sell|not for sale",
              "Reported signing":r"\bsigns\b|\bsigned\b|has joined|have signed|completed the signing"}
@@ -148,8 +154,12 @@ def validate(claim, story):
     return bool(re.search(rules[claim.stage],claim.evidence,re.I))
 
 
-def reported_fee(evidence):
+def reported_fee(evidence, original=None):
     """Only one explicit offer or fee. Avoid wages, valuations and release clauses."""
+    # Name matching ignores punctuation, whereas changes to currencies or decimal
+    # separators would materially alter a fee. Require an exact source excerpt.
+    if original is not None and evidence not in original:
+        return None
     if re.search(r"salary|wages?|per week|release clause|valued at|valuation|package", evidence,re.I):
         return None
     if not re.search(r"\b(bid|offer|transfer fee)\b", evidence,re.I):
@@ -195,30 +205,51 @@ def extract(stories, send=chat):
             continue
         # Only store normalized fields. Keep provenance outside the model's control.
         accepted.append(dict(name=claim.player, club=claim.destination, stage=claim.stage,
-                             fee=reported_fee(claim.evidence),
+                             fee=reported_fee(claim.evidence,story["title"]+" "+story["summary"]),
                              source=story["outlet"],url=story["url"],date=story["published"][:10],
-                             method="Groq",story_id=story["id"]))
+                             published=story["published"],method="Groq",story_id=story["id"]))
     return accepted
 
 
 def analyse(stories, previous, now, send=chat):
-    """One bounded batch per refresh. Never fall back to a paid service."""
+    """Preserve unprocessed snippets across short RSS windows and provider failures."""
     cutoff = (now-timedelta(days=30)).date().isoformat()
     reports = [r for r in previous.get("reports",[]) if r["date"]>=cutoff]
     seen = {k:v for k,v in previous.get("processed",{}).items() if v>=cutoff}
-    pending = [v for k,v in stories.items() if k not in seen]
-    pending.sort(key=lambda s: (bool(re.search(r"gossip|rumou?r|target|interest|linked",s["title"]+" "+s["summary"],re.I)),s["published"]),reverse=True)
+    fresh = (now-timedelta(days=10)).date().isoformat()
+    merged = {**stories, **previous.get("queue", {})}
+    pending = [dict(s) for k,s in merged.items() if k not in seen and fresh <= s["published"][:10] <= now.date().isoformat()]
+    pending.sort(key=lambda s: s["published"], reverse=True)
+    # Only the newest snippet for a URL can remain in the queue.
+    unique = {}
+    for s in pending:
+        unique.setdefault(s["url"],s)
+    pending = list(unique.values())[:QUEUE_LIMIT]
+    pending.sort(key=lambda s: (s.get("attempts",0), not bool(re.search(
+        r"gossip|rumou?r|target|interest|linked|bid|transfer",s["title"]+" "+s["summary"],re.I))))
+    processed = 0
     status = "Up to date"
     if not key():
         status = "Key needed"
-    elif pending:
-        try:
-            reports.extend(extract(pending[:4],send=send))
-            seen.update({s["id"]:s["published"][:10] for s in pending[:4]})
-            status = "Checked"
-        except HTTPError as e:
-            status = {429:"Rate limited",401:"Check key",403:"Access denied"}.get(e.code,"Provider error")
-        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
-            status = "Extraction unavailable"
+    else:
+        for start in range(0,min(len(pending),4*MAX_BATCHES),4):
+            batch = pending[start:start+4]
+            try:
+                reports.extend(extract(batch,send=send))
+                seen.update({s["id"]:s["published"][:10] for s in batch})
+                processed += len(batch)
+                if status == "Up to date":
+                    status = "Checked"
+            except HTTPError as e:
+                status = {429:"Rate limited",401:"Check key",403:"Access denied"}.get(e.code,"Provider error")
+                break
+            except OSError:
+                status = "Provider error"
+                break
+            except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+                status = "Extraction unavailable"
+                for story in batch:
+                    story["attempts"] = story.get("attempts",0)+1
+    queue = {s["id"]:s for s in pending if s["id"] not in seen}
     return {"status":status,"reports":reports,"processed":seen,
-            "pending":sum(k not in seen for k in stories),"model":MODEL}
+            "pending":len(queue),"queue":queue,"batch_count":processed,"model":MODEL}

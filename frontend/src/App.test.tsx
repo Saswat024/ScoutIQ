@@ -387,6 +387,10 @@ test('historical profile links to its current-season page by source ID', async (
 test('each club link cites a source and the RSS tab shows linked headlines', async () => {
   open('current/links')
   await screen.findByRole('heading', { name: 'All seasons' }, wait)
+  const status = await screen.findByRole('status', { name: 'Linked clubs updates' }, wait)
+  expect(status.textContent).toMatch(/Every 2 hours/)
+  expect(status.textContent).toMatch(/\d+ pending/)
+  expect(status.textContent).toMatch(/Last successful check|Awaiting first successful check/)
   const rows = document.querySelectorAll('.moves tbody tr')
   rows.forEach((row) => {
     expect(row.querySelector('td:first-child .photo')).toBeTruthy()

@@ -94,11 +94,19 @@ type Report = Identity & {
   method: string
   url: string
   fee?: string | null
+  source_count?: number
+  support_count?: number
+  mixed?: boolean
   other_sources: { source: string; date: string; url: string; stage: string }[]
 }
 type Detail = { player: FullPlayer | null; moves: Transfer[]; links: Report[]; refreshed: string }
 type Status = {
   news_check: string
+  news_success?: string | null
+  storage?: string
+  checked_stories?: number
+  feeds_ok?: number
+  feed_count?: number
   stats_check: string
   failed: string[]
   official: number
@@ -152,6 +160,32 @@ function fee(m: Transfer) {
     return '£' + m.gbp.toLocaleString('en-GB', { notation: 'compact', maximumFractionDigits: 2 })
   return m.kind === 'Transfer' ? 'Undisclosed' : m.kind
 }
+function LinkStatus({ status: s }: { status: Status }) {
+  const problem = !s.key_configured || !['Checked', 'Up to date', 'Waiting'].includes(s.groq)
+  return (
+    <div className="link-status" role="status" aria-label="Linked clubs updates">
+      <strong>
+        <RefreshCw aria-hidden="true" />
+        Every 2 hours
+      </strong>
+      <span>
+        {s.news_success
+          ? 'Last successful check ' + time(s.news_success) + ' local time'
+          : 'Awaiting first successful check'}
+      </span>
+      {s.feed_count != null && (
+        <span>
+          {s.feeds_ok}/{s.feed_count} feeds
+        </span>
+      )}
+      {s.checked_stories != null && <span>{s.checked_stories} stories checked</span>}
+      <span>{s.pending} pending</span>
+      {problem && <b>{s.key_configured ? s.groq : 'Extraction key required'}</b>}
+      {s.storage === 'Storage unavailable' && <b>Backup unavailable · retrying</b>}
+      {s.storage === 'Local snapshot' && <span>Saved on this server only</span>}
+    </div>
+  )
+}
 function SourceInfo({ status: s }: { status: Status }) {
   return (
     <details className="feed-notes">
@@ -171,12 +205,12 @@ function SourceInfo({ status: s }: { status: Status }) {
         historical match in ScoutIQ.
       </p>
       <p>
-        Stats checked {time(s.stats_check)} · Transfer feeds checked {time(s.news_check)}. While the launcher
-        is running, it checks stats daily and news every six hours.
+        Stats checked {time(s.stats_check)} · News checked {time(s.news_check)}. The updater checks news every
+        two hours, completed transfers every six hours and match statistics daily.
       </p>
       <p>
         Groq · GPT-OSS 120B · {s.key_configured ? s.groq : 'Key needed for new extractions'} · {s.pending}{' '}
-        stories awaiting review. Reports are sourced from sports media. Extraction identifies a link, and
+        stories awaiting extraction. Reports are sourced from sports media. Extraction identifies a link, and
         cannot establish that a move will happen.
       </p>
       <p>
@@ -272,7 +306,17 @@ function ReportList({ reports, personal = false }: { reports: Report[]; personal
                   </div>
                 ))}
                 <small className="evidence-count">
-                  {m.other_sources?.length ? 'Multiple reports' : 'Single report'} · Unconfirmed
+                  {(m.source_count ?? 1) > 1
+                    ? m.source_count + ' outlets'
+                    : m.other_sources?.length
+                      ? 'One outlet'
+                      : 'Single report'}
+                  {m.mixed
+                    ? ' · Different stages reported'
+                    : (m.support_count ?? 0) > 1
+                      ? ' · Same stage reported'
+                      : ''}
+                  {' · Unconfirmed'}
                 </small>
               </td>
               <td>{m.method === 'Groq' ? 'GPT-OSS 120B' : 'Manual review'}</td>
@@ -337,7 +381,9 @@ export function AllSeasons({ section }: { section?: string }) {
   const { status, players, moves, links, news } = value
   const match = (...fields: string[]) => !q || norm(fields.join(' ')).includes(norm(q))
   const deals = moves.filter((m) => (!official || m.official) && match(m.name, m.club, m.origin))
-  const reports = links.filter((m) => match(m.name, m.club, m.source))
+  const reports = links.filter((m) =>
+    match(m.name, m.club, m.source, ...(m.other_sources ?? []).map((s) => s.source)),
+  )
   const headlines = news.filter((s) => match(s.title, s.source))
   const count = { players: 0, moves: deals.length, links: reports.length, news: headlines.length }[tab]
   const pages = Math.max(1, Math.ceil(count / PAGE))
@@ -407,6 +453,7 @@ export function AllSeasons({ section }: { section?: string }) {
           <SeasonStats current={players} mode="archive" />
         ) : (
           <>
+            {tab === 'links' && <LinkStatus status={status} />}
             <div className="bar">
               <label className="search">
                 <Search />
@@ -492,7 +539,7 @@ export function AllSeasons({ section }: { section?: string }) {
             ? 'The Guardian lists completed moves and reported fees in pounds. Official links come from clubs or leagues. A future window indicates an announcement, not a completed registration. Coverage varies by league and window.'
             : tab === 'links'
               ? 'Press reports from the last 30 days of the saved snapshot. Interest, denials and bids are unconfirmed. Always check the source before drawing conclusions.'
-              : 'Headlines selected from recent BBC Sport, ESPN and Guardian feeds. Only reports with an identifiable player and destination appear in Linked clubs.'}
+              : 'Transfer headlines from BBC Sport, ESPN, The Guardian, Football Italia, Football España and Get French Football News. Only reports with an identifiable player and destination appear in Linked clubs.'}
         </p>
       )}
     </div>

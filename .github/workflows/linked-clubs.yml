@@ -1,0 +1,50 @@
+name: Update linked clubs
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/linked-clubs.yml'
+      - 'scoutiq/news_tools.py'
+      - 'scoutiq/link_store.py'
+      - 'scoutiq/live.py'
+permissions: {}
+concurrency:
+  group: scoutiq-linked-clubs
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake the updater and verify this window
+        run: |
+          python3 -u - <<'PY'
+          import json, time
+          from datetime import datetime
+          from urllib.request import urlopen
+
+          url = 'https://scoutiq-saswat024.onrender.com/v1/links/status'
+          window = int(time.time() // 7200)
+          end = time.monotonic() + 255
+          while time.monotonic() < end:
+              try:
+                  with urlopen(url, timeout=min(85, max(1, end-time.monotonic()))) as response:
+                      s = json.load(response)
+                  print('Last check', s.get('news_check'), 'extraction', s.get('groq'),
+                        'feeds', s.get('feeds_ok'), 'pending', s.get('pending'), 'storage', s.get('storage'))
+                  if s.get('news_success') and datetime.fromisoformat(s['news_success']).timestamp() >= window*7200:
+                      if s['storage'] != 'Supabase':
+                          print('::warning::Remote storage is unavailable. Check Render configuration.')
+                      if s['feeds_ok'] < s['feed_count']:
+                          print('::warning::Some feeds could not refresh. See coverage details on the site.')
+                      if s['feeds_ok'] and s['news_success'] == s['news_check']:
+                          break
+              except (OSError, ValueError, KeyError, TypeError) as exc:
+                  print('Waiting for the server', type(exc).__name__)
+              time.sleep(12)
+          else:
+              raise SystemExit('No successful news check in this two-hour window. See /v1/links/status.')
+          PY

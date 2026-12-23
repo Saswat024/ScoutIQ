@@ -308,7 +308,7 @@ def attach(players, history, deals, reports, official, today):
     for day,name,destination,stage,source,url in REVIEWED:
         articles.append(dict(date=day,name=name,club=destination,stage=stage,source=source,url=url,method="Reviewed"))
     links = {}
-    for report in sorted(articles,key=lambda r:r["date"],reverse=True):
+    for report in sorted(articles,key=lambda r:r.get("published",r["date"]),reverse=True):
         if not 0<=(today-date.fromisoformat(report["date"])).days<=30:
             continue
         r = resolve(report,False)
@@ -323,4 +323,9 @@ def attach(players, history, deals, reports, official, today):
         known_urls = {latest["url"], *(s["url"] for s in latest["other_sources"])}
         if r["url"] not in known_urls:
             latest["other_sources"].append({k:r[k] for k in ("source","date","url","stage")})
+    for link in links.values():
+        link["source_count"] = len({r["source"] for r in [link,*link["other_sources"]]})
+        link["support_count"] = len({r["source"] for r in [link,*link["other_sources"]]
+                                     if r["stage"]==link["stage"]})
+        link["mixed"] = any(r["stage"]!=link["stage"] for r in link["other_sources"])
     return moves,list(links.values())
