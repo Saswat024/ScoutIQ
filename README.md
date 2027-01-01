@@ -1,19 +1,94 @@
-# ScoutIQ
+# <img src="frontend/public/scout.svg" alt="" width="34" height="34"> ScoutIQ
 
-A football scouting dashboard for the five major European leagues. Explore the 2026/27 season, check transfers and reported club links, compare players, find replacements, and build a starting XI under a budget. The React and TypeScript frontend and the FastAPI service run at one origin.
+**Football scouting and transfer analysis across Europe's five major leagues.**
 
-## Run with Docker
+ScoutIQ helps you find affordable replacements, compare players across seasons and build a starting XI under a budget. It combines historical performance and market values with 2026/27 match statistics, confirmed transfers and reports of club interest.
+
+[Open ScoutIQ](https://scoutiq-saswat024.onrender.com/) · [Model evaluation](https://scoutiq-saswat024.onrender.com/report) · [API docs](https://scoutiq-saswat024.onrender.com/docs) · [Run locally](#run-locally)
+
+| Coverage | Scope |
+| --- | --- |
+| Leagues | Premier League, La Liga, Bundesliga, Serie A and Ligue 1 |
+| Historical archive | 11 seasons from 2015/16 through 2025/26 |
+| Model inputs | [28,957 player-season records and 22,157 transfer snapshots](data/phase2/manifest.json) |
+| Current season | 2026/27 league and cup statistics, transfers and news |
+
+## Try a scouting search
+
+**Which midfielders had a similar statistical profile to Florian Wirtz in 2025/26 and a market value of €20 million or less?**
+
+1. Open [Replacements](https://scoutiq-saswat024.onrender.com/#similar/598577) and select **2025/26** with **Florian Wirtz** as the reference player.
+2. Set **Max. value (€M)** to **20** and **Minimum minutes** to **900**.
+3. Select **Compare** beside Paul Nebel. He played 2,078 league minutes and had a recorded value of €15 million in this snapshot. Compare his output per 90 minutes with Wirtz's and check how much playing time each figure represents.
+
+The [same query through the API](https://scoutiq-saswat024.onrender.com/v1/players/598577/similar?season=2025&min_minutes=900&max_eur=20000000) returns the ranked candidates. Price filters the list without affecting the similarity score.
+
+## What you can do
+
+| Feature | How to use it |
+| --- | --- |
+| [Player explorer](https://scoutiq-saswat024.onrender.com/#players) | Filter players, open profiles and save a shortlist in your browser. |
+| [All seasons](https://scoutiq-saswat024.onrender.com/#current) | Explore career totals and switch between league, domestic cup and European competitions. |
+| [Compare](https://scoutiq-saswat024.onrender.com/#compare) | Review two players side by side using totals, per-90 statistics and position percentiles. |
+| [Squad builder](https://scoutiq-saswat024.onrender.com/#squad) | Choose one of five formations, set a budget and limit new signings. Drag players around the pitch, swap teammates or reset the formation. |
+| [Linked clubs](https://scoutiq-saswat024.onrender.com/#current/links) | Check sources and disagreements about a reported move. View [confirmed transfers](https://scoutiq-saswat024.onrender.com/#current/moves) separately. |
+| [Models](https://scoutiq-saswat024.onrender.com/#models) | Inspect historical forecasts, feature contributions and evaluation results. |
+
+## Implementation
+
+The [dashboard](frontend/src/App.tsx) uses React and TypeScript. Vite builds the frontend, and [FastAPI](scoutiq/api.py) serves both the web app and the API from one origin. Historical forecasts and current-season updates follow separate paths so that new headlines and match results leave the evaluated models unchanged.
+
+```mermaid
+flowchart TD
+    A["Historical player and transfer data"] --> B["Forecasts and TreeSHAP values"]
+    A --> C["Replacement search and squad solver"]
+    D["Match results and news feeds"] --> E["Current statistics and reported club links"]
+    B --> F["FastAPI"]
+    C --> F
+    E --> F
+    F --> G["React dashboard"]
+```
+
+### Recruitment tools
+
+- **[Replacement search](scoutiq/scouting.py)** compares players in the same season and position. It standardizes age, experience, playing time and, for outfield players, attacking output. It uses PCA to reduce correlated features and cosine similarity to rank candidates. The data cannot capture tactical fit or off-ball movement.
+- **Squad builder** uses [OR-Tools CP-SAT](scoutiq/scouting.py) to select players for the [interactive pitch](frontend/src/Pitch.tsx). The solver aims to maximize the combined position index under formation, budget and eligibility constraints. The budget covers the recorded values of all 11 players, including those retained from a base club. The index gives more weight to attacking output for forwards. It mainly reflects playing time for defenders and goalkeepers because the archive lacks defensive actions and saves.
+
+### Models and evaluation
+
+ScoutIQ evaluates the four [frozen models](data/phase3c/frozen.json) on the [2025/26 holdout set](data/phase3c/metrics.json).
+
+| Prediction | Model | Examples | Result |
+| --- | --- | ---: | ---: |
+| First reported valuation within 90 days | LightGBM | 2,430 | €1.41M MAE |
+| Transfer fee for a paid move | XGBoost | 751 | €3.83M MAE |
+| Next-season minutes for players returning to a covered league | CatBoost | 1,801 | 638 min MAE |
+| First-season outcome for paid arrivals | CatBoost | 323 | 0.605 average precision |
+
+Mean absolute error (MAE) measures the average size of a prediction error. The valuation model reduced MAE by **14.8%** against its reference baseline. For fees, the 95% interval for the improvement includes zero. The first-season score is experimental, with a ROC AUC of 0.57. It ranks players but cannot tell you the probability that a signing will succeed.
+
+The [Docker build](Dockerfile) checks the SHA-256 digests of the frozen models and feature tables, then [precomputes forecasts](scoutiq/precompute.py) and [TreeSHAP contributions](scoutiq/inference.py) for each supported snapshot. The running service reads memory-mapped arrays, keeping model files and training libraries out of the final image. Search and lineup optimization run on demand.
+
+### Transfer news
+
+The [updater](scoutiq/live.py) reads BBC Sport, ESPN, The Guardian, Football Italia, Football España and Sky Sports. With Groq enabled, [the extractor](scoutiq/news_tools.py) sends public headlines and summaries to `openai/gpt-oss-120b`. ScoutIQ checks that the quoted evidence contains the player and destination, then matches the player to its directory. The newest report leads each player–club pair, with other sources and conflicting stages available for review.
+
+## Run locally
+
+### Docker
+
+Run from the repository root. The saved dashboard works without API keys or model training.
 
 ```sh
 docker build -t scoutiq .
 docker run --rm -p 127.0.0.1:8000:10000 -e SCOUTIQ_REFRESH=0 scoutiq
 ```
 
-Open [ScoutIQ](http://127.0.0.1:8000), [API docs](http://127.0.0.1:8000/docs), or the [model report](http://127.0.0.1:8000/report). The container listens on `PORT` and exposes `/health` after loading its data.
+Open the [dashboard](http://127.0.0.1:8000/), [API docs](http://127.0.0.1:8000/docs) or [evaluation report](http://127.0.0.1:8000/report).
 
-## Develop locally
+### Python and Node.js
 
-Use Python 3.12 in a virtual environment and Node 22. Run these commands from the repository root.
+Use Python 3.12 in an activated virtual environment and Node.js 22. Run from the repository root.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -22,7 +97,11 @@ npm --prefix frontend run build
 python -m scoutiq.launch --offline
 ```
 
-To run the backend tests and React integration checks, build the frontend first.
+Omit `--offline` to enable background refreshes. The launcher opens the dashboard in your browser.
+
+### Tests
+
+Build the frontend as shown above. Generate the forecast cache to include the deployment comparison test.
 
 ```sh
 python -m scoutiq.precompute .cache/forecasts
@@ -31,32 +110,61 @@ python -m unittest discover -s tests
 python -m scoutiq.check_web
 ```
 
-In PowerShell, replace the export line with `$env:SCOUTIQ_PRECOMPUTED = ".cache/forecasts"`. Omit the variable to serve predictions directly from the models.
+In PowerShell, replace the `export` line with `$env:SCOUTIQ_PRECOMPUTED = ".cache/forecasts"`. Leave the variable unset for direct model inference. The final command starts a temporary API server, checks the web assets and runs the React integration tests.
 
-## Deployment
+## Deployment and configuration
 
-Render runs the Dockerfile as a single web service. Use the free plan, branch `main`, Singapore region, and health check `/health`. The blueprint records these settings. Keep one worker to avoid duplicating the data and the refresh loop.
+The [Render blueprint](render.yaml) deploys the Docker image from `main` to a single web service in Singapore on the free plan. The container listens on `PORT` and exposes `/health` after loading the data. Keep one worker to avoid duplicating the dataset and refresh loop.
 
-The build verifies four frozen models and the historical feature tables against SHA-256 digests. It calculates forecasts and TreeSHAP contributions for every supported snapshot. At runtime the server reads these results from memory-mapped arrays. The original model files and training libraries stay in the build stage. The solver and player similarity search run on demand.
+<details>
+<summary><strong>Refresh schedule, retries and monitoring</strong></summary>
 
-The container starts with a saved dashboard. With `SCOUTIQ_REFRESH=1`, it checks at startup and every 15 minutes. League and cup stats are due daily, completed transfers every six hours and news once per two-hour UTC window. The Linked clubs workflow visits `/v1/links/status` at 17 minutes past every even UTC hour so that a sleeping service can resume. It checks for a successful refresh and needs no credentials or checkout. The endpoint only returns status and counts. A failed feed preserves earlier reports.
+With `SCOUTIQ_REFRESH=1`, the service checks for updates at startup and every 15 minutes while running.
 
-Linked clubs collects transfer headlines from BBC Sport, ESPN, The Guardian, Football Italia, Football España and Sky Sports. Up to four batches of four stories run per check. Transient Groq failures retry only the failed call up to three times with delays of 2, 4 and 8 seconds. A short Retry-After can extend those delays. Longer waits and rate limits without a reset hint defer to the scheduler. A failed extraction can get one additional pass in the same two-hour window after 15 minutes, even after a restart. Render logs include the tool name, attempt and HTTP status or exception class. Unfinished snippets stay queued for up to ten days (300 maximum). Every accepted link needs direct source evidence and a player match. The newest report leads each player and club pair. Other sources and differences in stage remain visible. Reports expire after 30 days or when superseded by a completed move. The original manual reviews expire the same way.
+| Data | Refresh interval |
+| --- | --- |
+| League and cup statistics | Daily |
+| Completed transfers | Every six hours |
+| Transfer news | Once per two-hour UTC window |
 
-For persistence across restarts use a dedicated Supabase project. Generate a private random token with at least 32 bytes of entropy. Replace `__TOKEN_SHA256__` in a private copy of `supabase/linked_clubs.sql` with its SHA-256 hex digest and apply it to that project. Set `SCOUTIQ_LINKS_URL` to the project URL, `SCOUTIQ_LINKS_KEY` to its publishable key and `SCOUTIQ_LINKS_TOKEN` to the original token on the server. Anonymous table access is disabled. Only the two token-checked functions read and update the snapshot. Without these settings, local changes may be lost on a restart.
+The [GitHub Actions workflow](.github/workflows/linked-clubs.yml) polls the [public status endpoint](https://scoutiq-saswat024.onrender.com/v1/links/status) at 17 minutes past each even UTC hour to wake the service and verify a successful check. It needs no checkout or secrets.
 
-Optional club-link extraction uses `openai/gpt-oss-120b` through Groq. Set `GROQ_API_KEY` as a server-side secret to enable new extractions. Without it, previously saved links and public feeds remain available. Only public story text is sent to the model. Never put credentials in Git or frontend variables.
+Each check processes up to four batches of four stories. Temporary Groq failures can trigger three retries after 2, 4 and 8 seconds. A short `Retry-After` can extend the wait. Longer delays and rate limits without a reset hint defer to the scheduler. Eligible failures get one more pass in the same window after at least 15 minutes, even across restarts with persistence enabled.
 
-## Data and limitations
+Render logs record the failed tool, attempt and HTTP status or exception class. The queue holds up to 300 snippets for ten days. Failed feeds retain earlier reports. Reports and manual reviews expire after 30 days or when a completed move supersedes them.
 
-Player explorer, All seasons, profiles and comparisons default to all covered competitions. The competition control switches between league, European ties, qualifying, domestic cups and super cups. Only players with a covered league appearance that season are listed. The league club remains the directory label after a move. The model inputs, forecasts, radar percentiles, replacement search and squad builder remain league-only.
+</details>
 
-The archive uses Transfermarkt game and player IDs. Run `python -m scoutiq.cup_history` with the raw export available locally to regenerate the historical cup file. Carabao Cup seasons follow fixture dates. Conference League main-round estimates use recorded lineups and substitution, dismissal and goal events with score checks. The first two editions lack usable lineups. Some other competitions miss fixtures and the Coupe de France has no player feed in this snapshot.
+<details>
+<summary><strong>Optional Groq and Supabase setup</strong></summary>
 
-Daily refreshes match Open Matchday IDs and names to the current league directory. Each failed cup feed retains its last saved records. Open the coverage details for dates and missing competitions. The API at `/v1/competitions/{season}` accepts season start years, or 0 for all, and an optional competition code such as `?competition=CL`. Each player maps to lists ordered by code, club name, appearances, minutes, goals and assists. Live splits append shots, shots on target, saves, starts, yellow and red cards.
+Keep all credentials on the server and out of Git and frontend variables.
 
-- Historical features cover 2015/16 through 2025/26 and use the [Transfermarkt export](https://www.kaggle.com/datasets/davidcariboo/player-scores). Market values are dated observations. The 2026/27 feed does not retrain the models.
-- The models estimate next valuation, paid fee, future league minutes, and an experimental first-season transfer outcome. The last score is not a calibrated probability. See the evaluation report before using it.
-- [Open Matchday](https://github.com/oladeeayo/open-matchday) supplies current results. An asterisk marks provisional minutes. Selected corrections use Fantasy Premier League and LaLiga. Transfers use The Guardian, the Bundesliga and club announcements. Reported interest is separate from confirmed moves.
-- Images come from the Premier League and Transfermarkt. Third-party images, badges, headlines and statistics remain subject to their providers' terms. Font licenses are in `frontend/public`.
-- This repository contains deployment inputs and tests. Raw exports, notebooks, training runs, holdout labels, local secrets, virtual environments, and generated builds are excluded.
+| Variable | Purpose |
+| --- | --- |
+| `GROQ_API_KEY` | Enable new club-link extractions. Saved links and public feeds work without it. |
+| `SCOUTIQ_LINKS_URL` | URL of a dedicated Supabase project. |
+| `SCOUTIQ_LINKS_KEY` | Publishable key for that project. |
+| `SCOUTIQ_LINKS_TOKEN` | Private token used by the server to read and write the news snapshot. |
+
+To persist reports and retries across restarts, generate a private token with at least 32 random bytes. Replace `__TOKEN_SHA256__` in a private copy of [linked_clubs.sql](supabase/linked_clubs.sql) with the token's SHA-256 hex digest and run the SQL in Supabase. Set the three `SCOUTIQ_LINKS_*` variables with the original token as `SCOUTIQ_LINKS_TOKEN`. The [storage client](scoutiq/link_store.py) uses two token-checked functions. Anonymous table access is disabled. Without persistence, local updates may be lost on restart.
+
+</details>
+
+## Data sources and limitations
+
+- **Archive.** The [Transfermarkt export](https://www.kaggle.com/datasets/davidcariboo/player-scores) supplies historical records. Market values reflect dated observations. The repository includes deployment inputs and tests. Raw exports, training runs, notebooks, holdout labels, secrets and generated builds are excluded.
+- **Current season.** [Open Matchday](https://github.com/oladeeayo/open-matchday) supplies results. An asterisk marks provisional minutes. Selected corrections use Fantasy Premier League and LaLiga. Transfer sources include The Guardian, the Bundesliga and club announcements.
+- **Competition coverage.** Profiles and comparisons default to all covered competitions. The directory requires a league appearance and keeps the league club as the player label. Forecasts, radar percentiles, replacement search and squad selection use league data only.
+- **Attribution.** Player images come from the Premier League and Transfermarkt. Third-party images, badges, statistics and headlines remain subject to provider terms. Font licenses are in [frontend/public](frontend/public).
+
+<details>
+<summary><strong>Cup coverage and API format</strong></summary>
+
+Run `python -m scoutiq.cup_history` with the raw export in `Transfermarkt dataset/` to rebuild historical splits. Carabao Cup seasons follow fixture dates. Conference League main-round estimates use lineups, substitutions, dismissals and goals with score checks. The first two editions lack usable lineups. Some competitions have missing fixtures, and this snapshot has no Coupe de France player feed.
+
+Daily updates match Open Matchday IDs and names to the league directory. Failed cup feeds retain their last saved records. Check coverage details in the dashboard for missing competitions and dates.
+
+Use a season start year in [`/v1/competitions/2025?competition=CL`](https://scoutiq-saswat024.onrender.com/v1/competitions/2025?competition=CL), or use `0` for all seasons. The competition filter is optional. Each player's rows list competition code, club, appearances, minutes, goals and assists. Current-season rows append shots, shots on target, saves, starts, yellow cards and red cards.
+
+</details>
