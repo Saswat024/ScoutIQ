@@ -153,7 +153,14 @@ def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
             state["storage"] = storage
             write(folder/"feeds.json",state)
             write(folder/"dashboard.json",assemble(root,state,stamp))
-        check_news = force or news_due(state.get("news_check"),now) or state.get("news_feeds")!=sorted(FEEDS)
+        scheduled = force or news_due(state.get("news_check"),now) or state.get("news_feeds")!=sorted(FEEDS)
+        # Permit one extra scheduler pass after transient failures, even on a cold start.
+        ai = state.get("ai",{})
+        retry_at = ai.get("retry_at")
+        if "retry_at" not in ai and ai.get("status") == "Provider error" and ai.get("pending"):
+            # Snapshots written before retry metadata existed.
+            retry_at = state.get("news_check")
+        check_news = scheduled or bool(retry_at and datetime.fromisoformat(retry_at) <= now)
         if not (stats_due or moves_due or check_news or
                 state.get("storage")!=storage or state.get("retry_save")):
             return
@@ -215,6 +222,8 @@ def refresh(root=DEFAULT, force=False, fetch=download, send=nt.chat, now=None):
                 failures.add("winter")
         if check_news:
             state["ai"] = nt.analyse(stories,state.get("ai",{}),now,send)
+            if not scheduled:
+                state["ai"]["retry_at"] = None
             if set(FEEDS)-failures and state["ai"]["status"] in ("Checked","Up to date"):
                 state["news_success"] = stamp
             cutoff = (today-timedelta(days=10)).isoformat()

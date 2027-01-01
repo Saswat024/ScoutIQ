@@ -6,7 +6,7 @@ from urllib.request import Request, build_opener
 
 from .news_tools import NoRedirect, RSS
 
-FIELDS = ("reports","processed","queue","status","pending","model","batch_count")
+FIELDS = ("reports","processed","queue","status","pending","model","batch_count","retry_at")
 LIMIT = 2_000_000
 
 

@@ -5,10 +5,14 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 import hashlib
 import html
+from http import HTTPStatus
+from http.client import HTTPException
 import json
+import logging
 import os
 from pathlib import Path
 import re
+import time
 import unicodedata
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -29,6 +33,8 @@ RSS = {
     "Football España": ("https://www.football-espana.net/feed", ("football-espana.net",)),
     "Sky Sports": ("https://www.skysports.com/rss/11095", ("skysports.com",)),
 }
+LOG = logging.getLogger(__name__)
+RETRY_DELAYS = (2, 4, 8)
 MAX_BATCHES = 4
 QUEUE_LIMIT = 300
 
@@ -123,8 +129,72 @@ def function(name, description, properties):
         "type":"object","properties":properties,"required":list(properties),"additionalProperties":False}}}
 
 
+def retry_after(error):
+    value = (error.headers or {}).get("Retry-After")
+    if not value:
+        return 0
+    try:
+        if value.strip().isdigit():
+            return int(value)
+        return max(0, parsedate_to_datetime(value).timestamp() - time.time())
+    except (ValueError, TypeError, OverflowError, OSError):
+        return 0
+
+
+def provider_failure(exc):
+    """Return only safe diagnostics. Raw error bodies may echo keys or story text."""
+    if not isinstance(exc, HTTPError):
+        return type(getattr(exc, "reason", exc)).__name__, True, 0
+    code = exc.code
+    try:
+        reason = HTTPStatus(code).phrase
+    except ValueError:
+        reason = "HTTP error"
+    transient = code in (408, 429, 500, 502, 503, 504)
+    # A bad generated tool call can succeed on a new completion. Other 400s
+    # usually require a request change, so don't keep sending them.
+    if code == 400:
+        try:
+            detail = json.loads(exc.read(8192)).get("error", {})
+            if detail.get("code") == "tool_use_failed":
+                reason, transient = "tool_use_failed", True
+        except (OSError, HTTPException, ValueError, AttributeError):
+            pass
+    return f"HTTP {code} {reason}", transient, retry_after(exc)
+
+
+class ProviderFailure(Exception):
+    def __init__(self, status, retry_seconds):
+        super().__init__(status)
+        self.status = status
+        self.retry_seconds = retry_seconds
+
+
+def request_tool(messages, schema, send):
+    """Retry only the failing turn, without replaying already completed calls."""
+    for attempt in range(len(RETRY_DELAYS) + 1):
+        try:
+            return send(messages, schema)
+        except (OSError, HTTPException) as exc:
+            reason, transient, wait = provider_failure(exc)
+            code = getattr(exc, "code", None)
+            if isinstance(exc, HTTPError):
+                exc.close()
+            retry = transient and attempt < len(RETRY_DELAYS) and wait <= 15
+            if code == 429 and not wait:
+                retry = False  # No reset hint. Defer to the background scheduler.
+            delay = max(RETRY_DELAYS[attempt], wait) if retry else None
+            LOG.warning("Groq %s attempt %d failed (%s), %s",
+                        schema["function"]["name"], attempt+1, reason,
+                        f"retry in {delay:g}s" if retry else "stopping this batch")
+            if not retry:
+                status = {429:"Rate limited",401:"Check key",403:"Access denied"}.get(code,"Provider error")
+                raise ProviderFailure(status, max(900, wait) if transient else None) from None
+            time.sleep(delay)
+
+
 def invoke(messages, schema, send):
-    msg = send(messages,schema)
+    msg = request_tool(messages, schema, send)
     calls = msg.get("tool_calls") or []
     if len(calls) != 1 or calls[0]["function"]["name"] != schema["function"]["name"]:
         raise ValueError("Unexpected tool selection")
@@ -229,6 +299,7 @@ def analyse(stories, previous, now, send=chat):
         r"gossip|rumou?r|target|interest|linked|bid|transfer",s["title"]+" "+s["summary"],re.I))))
     processed = 0
     status = "Up to date"
+    retry_at = None
     if not key():
         status = "Key needed"
     else:
@@ -240,16 +311,17 @@ def analyse(stories, previous, now, send=chat):
                 processed += len(batch)
                 if status == "Up to date":
                     status = "Checked"
-            except HTTPError as e:
-                status = {429:"Rate limited",401:"Check key",403:"Access denied"}.get(e.code,"Provider error")
+            except ProviderFailure as exc:
+                status = exc.status
+                retry_at = ((now + timedelta(seconds=min(exc.retry_seconds, 86400))).isoformat()
+                            if exc.retry_seconds is not None else None)
                 break
-            except OSError:
-                status = "Provider error"
-                break
-            except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+            except (ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+                LOG.warning("Groq response validation failed (%s)", type(exc).__name__)
+                retry_at = (now + timedelta(minutes=15)).isoformat()
                 status = "Extraction unavailable"
                 for story in batch:
                     story["attempts"] = story.get("attempts",0)+1
     queue = {s["id"]:s for s in pending if s["id"] not in seen}
-    return {"status":status,"reports":reports,"processed":seen,
+    return {"status":status,"retry_at":retry_at,"reports":reports,"processed":seen,
             "pending":len(queue),"queue":queue,"batch_count":processed,"model":MODEL}
